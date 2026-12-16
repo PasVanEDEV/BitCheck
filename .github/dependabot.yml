@@ -1,11 +1,18 @@
 # Keeps the pinned GitHub Actions and the Tailwind build tool up to date (opens pull requests, never merges).
+# Major versions are ignored: they change how things work (e.g. Tailwind 4) and need a deliberate upgrade.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
