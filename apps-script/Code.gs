@@ -1,68 +1,68 @@
-// Persoonlijke instellingen staan NOOIT in de code maar in de Scripteigenschappen
-// (Projectinstellingen → Scripteigenschappen). Zie README.md → "Instellingen".
-function instelling_(naam, standaard) {
+// Personal settings are NEVER in the code but in the Script Properties
+// (Project Settings → Script Properties). See README.md → "All settings".
+function instelling_(naam, standaard) { // read a Script Property, with a fallback
   try {
     const v = PropertiesService.getScriptProperties().getProperty(naam);
     return v === null || v === '' ? standaard : v;
   } catch (e) { return standaard; }
 }
-const TREZOR_BTC = Number(instelling_('TREZOR_BTC', 0)) || 0;                            // BTC op een hardware wallet (vast getal, niet via de blockchain)
-const START_GEZETTE_WINST_BANK = Number(instelling_('START_OPGENOMEN_EUR', 0)) || 0;   // al naar de bank opgenomen vóór deze koppeling
-const OPNAMES_TELLEN_VANAF = new Date(instelling_('OPNAMES_TELLEN_VANAF', '2000-01-01T00:00:00Z')).getTime(); // opnames hierna komen bovenop START_OPGENOMEN_EUR
-const TRANSACTIES_VANAF = new Date(instelling_('TRANSACTIES_VANAF', '2000-01-01T00:00:00Z')); // oudere transacties niet tonen
-const UITHAAL_BEDRAG_EUR = 200;  // Standaardbedrag zakgeld; zelf te kiezen op de website (Script property UITHAAL_BEDRAG)
-const UITHAAL_BEDRAG_MIN = 100;  // Schuif op de website: van ... 
-const UITHAAL_BEDRAG_MAX = 1000; // ... tot ...
-const UITHAAL_BEDRAG_STAP = 25;  // ... in stappen van
-const ZWARE_RONDE_MIN = 5;     // orders, transacties en tabbladen hooguit elke 5 minuten (of meteen bij een ander saldo)
-const MAX_GEMELDE_IDS = 150;  // gemelde verkoop-ID's onthouden (150 × ~39 tekens blijft onder de 9 KB per Scripteigenschap)
-const UITHAAL_MARGE_PCT = 0.10;  // Veiligheidsmarge bovenop het bedrag (10%) ...
-const UITHAAL_MARGE_MIN = 20;    // ... maar minstens € 20; het seintje komt bij bedrag + marge
-const UITHAAL_DALING_PCT = 0.03; // 'Nu verkopen' als de prijs 3% onder de hoogste stand zakt
-const UITHAAL_RESET_PCT = 0.75;  // Nieuw seintje pas nadat het overschot eerst onder 75% van het bedrag is gezakt
+const TREZOR_BTC = Number(instelling_('HARDWARE_WALLET_BTC', 0)) || 0;                            // BTC on a hardware wallet (fixed number, not read from the blockchain)
+const START_GEZETTE_WINST_BANK = Number(instelling_('START_WITHDRAWN_EUR', 0)) || 0;   // already withdrawn to the bank before using BitCheck
+const OPNAMES_TELLEN_VANAF = new Date(instelling_('COUNT_WITHDRAWALS_FROM', '2000-01-01T00:00:00Z')).getTime(); // withdrawals after this come on top of START_WITHDRAWN_EUR
+const TRANSACTIES_VANAF = new Date(instelling_('TRANSACTIONS_FROM', '2000-01-01T00:00:00Z')); // do not show older transactions
+const UITHAAL_BEDRAG_EUR = 200;  // Default pocket-money amount; can be changed on the website (Script property UITHAAL_BEDRAG)
+const UITHAAL_BEDRAG_MIN = 100;  // Slider on the website: from ...
+const UITHAAL_BEDRAG_MAX = 1000; // ... to ...
+const UITHAAL_BEDRAG_STAP = 25;  // ... in steps of
+const ZWARE_RONDE_MIN = 5;     // orders, transactions and tabs at most every 5 minutes (or right away when a balance changes)
+const MAX_GEMELDE_IDS = 150;  // remembered reported sale IDs (150 × ~39 characters stays below 9 KB per Script Property)
+const UITHAAL_MARGE_PCT = 0.10;  // Safety margin on top of the amount (10%) ...
+const UITHAAL_MARGE_MIN = 20;    // ... but at least € 20; the alert comes at amount + margin
+const UITHAAL_DALING_PCT = 0.03; // 'Sell now' when the price drops 3% below the peak
+const UITHAAL_RESET_PCT = 0.75;  // A new alert only after the surplus first dropped below 75% of the amount
 
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('BitCheck')
-    .addItem('Sheet klaarmaken (eerste keer)', 'maakSheetKlaar')
-    .addItem('Nu verversen', 'syncBitvavo')
-    .addItem('Aanbieder testen', 'testAanbieder')
-    .addItem('Koersalarm instellen…', 'koersAlarmInstellen')
-    .addItem('Tabblad Dashboard bijwerken', 'werkDashboardBij')
-    .addItem('Nu een reservekopie mailen', 'mailReservekopie')
-    .addItem('Nieuwe toegangscode maken…', 'nieuweToegangscode')
-    .addItem('Sleutel voor Home Assistant…', 'sleutelVoorHomeAssistant')
+    .addItem('Prepare sheet (first time)', 'maakSheetKlaar')
+    .addItem('Refresh now', 'syncBitvavo')
+    .addItem('Test exchange', 'testExchange')
+    .addItem('Set price alarm…', 'koersAlarmInstellen')
+    .addItem('Update Dashboard tab', 'werkDashboardBij')
+    .addItem('E-mail a backup now', 'mailReservekopie')
+    .addItem('Create new access code…', 'nieuweToegangscode')
+    .addItem('Key for Home Assistant…', 'sleutelVoorHomeAssistant')
     .addSeparator()
-    .addItem('Nachtladder plaatsen', 'plaatsNachtladder')
-    .addItem('Nachtladder annuleren', 'annuleerNachtladder')
-    .addItem('Nacht-triggers activeren (21:00 / 07:30)', 'installeerNachtladderTriggers')
-    .addItem('Nachtladder: BTC-storting verwerkt', 'nachtladderStortingVerwerkt')
+    .addItem('Night Ladder: place', 'plaatsNachtladder')
+    .addItem('Night Ladder: cancel', 'annuleerNachtladder')
+    .addItem('Night Ladder: activate triggers (21:00 / 07:30)', 'installeerNachtladderTriggers')
+    .addItem('Night Ladder: BTC deposit processed', 'nachtladderStortingVerwerkt')
     .addSeparator()
-    .addItem('Box 3-snapshot maken', 'maakBox3Snapshot')
+    .addItem('Take a year-start snapshot', 'maakBox3Snapshot')
     .addToUi();
 }
 
-// Ophalen met foutbewaking: mail als het langer dan een half uur niet lukt
+// Fetch with failure monitoring: e-mail if it fails for more than half an hour
 function syncBitvavo(e) {
-  // Eén sync tegelijk: duurt een run langer dan een minuut, dan slaat de volgende trigger zijn beurt over
-  // (anders dubbele mails en door elkaar geschreven tabbladen).
+  // One sync at a time: if a run takes longer than a minute, the next trigger skips its turn
+  // (otherwise duplicate e-mails and tabs written over each other).
   const slot = LockService.getScriptLock();
-  if (!slot.tryLock(1000)) { Logger.log('Vorige sync loopt nog, deze beurt overgeslagen.'); return; }
-  // Via de trigger (elke minuut): de zware onderdelen alleen als het nodig is. Handmatig (menu, editor): altijd alles.
+  if (!slot.tryLock(1000)) { Logger.log('Previous sync still running, this turn skipped.'); return; }
+  // From the trigger (every minute): the heavy parts only when needed. Manually (menu, editor): always everything.
   const volledig = !(e && e.triggerUid);
   try {
     syncBitvavoMetBewaking_(volledig);
   } catch (err) {
-    // Handmatig: de fout tonen. Via de trigger: alleen loggen. Een korte storing (Bitvavo even onbereikbaar)
-    // gaf anders elke keer een foutmail van Google; de eigen storingsbewaking mailt na een half uur toch.
+    // Manually: show the error. From the trigger: only log it. A short outage (exchange briefly unreachable)
+    // would otherwise give a Google failure e-mail every time; our own monitoring e-mails after half an hour anyway.
     if (volledig) throw err;
-    console.warn('Sync mislukt (wordt bewaakt, volgende minuut opnieuw): ' + ((err && err.message) || err));
+    console.warn('Sync failed (monitored, retrying next minute): ' + ((err && err.message) || err));
   } finally { slot.releaseLock(); }
 }
 
 function syncBitvavoMetBewaking_(volledig) {
   const props = PropertiesService.getScriptProperties();
-  try { verstuurWachtrij_(); } catch (e) { Logger.log('Wachtrij versturen mislukt: ' + e); }
+  try { verstuurWachtrij_(); } catch (e) { Logger.log('Sending the mail queue failed: ' + e); }
   try {
     syncBitvavoIntern_(volledig);
     if (props.getProperty('SYNC_FOUT_SINDS')) {
@@ -70,7 +70,7 @@ function syncBitvavoMetBewaking_(volledig) {
       props.deleteProperty('SYNC_FOUT_SINDS');
       props.deleteProperty('SYNC_FOUT');
       props.deleteProperty('SYNC_FOUT_GEMAILD');
-      if (gemaild) stuurMailStil_('Bitcoin-dashboard werkt weer', 'Het ophalen van de gegevens bij ' + beursNaam_() + ' werkt weer. De cijfers op het dashboard zijn weer actueel.', 'hersteld');
+      if (gemaild) stuurMailStil_('Bitcoin dashboard works again', 'Fetching the data from ' + exchangeName_() + ' works again. The figures on the dashboard are up to date again.', 'hersteld');
     }
   } catch (e) {
     const nu = Date.now();
@@ -80,11 +80,11 @@ function syncBitvavoMetBewaking_(volledig) {
     props.setProperty('SYNC_FOUT_SINDS', String(sinds));
     if (nu - sinds >= 30 * 60 * 1000 && !props.getProperty('SYNC_FOUT_GEMAILD')) {
       props.setProperty('SYNC_FOUT_GEMAILD', String(nu));
-      stuurMailStil_('Let op: Bitcoin-dashboard wordt niet bijgewerkt',
-        'Het ophalen van de gegevens bij ' + beursNaam_() + ' lukt al meer dan een half uur niet. De bedragen op het dashboard zijn daardoor verouderd (de live prijs klopt wel).\n\n' +
-        'Melding: ' + melding + '\n\n' +
-        'Vaak lost dit zichzelf op, bijvoorbeeld na een storing bij ' + beursNaam_() + ' of Google. U krijgt een mail zodra het weer werkt.\n' +
-        'Blijft het langer dan een dag zo? Dan is de API-sleutel van ' + beursNaam_() + ' misschien verlopen.', 'storing');
+      stuurMailStil_('Attention: Bitcoin dashboard is not being updated',
+        'Fetching the data from ' + exchangeName_() + ' has been failing for more than half an hour. The amounts on the dashboard are therefore out of date (the live price is still correct).\n\n' +
+        'Message: ' + melding + '\n\n' +
+        'This often fixes itself, for example after an outage at ' + exchangeName_() + ' or Google. You will get an e-mail as soon as it works again.\n' +
+        'Still like this after a day? Then the API key for ' + exchangeName_() + ' may have expired.', 'storing');
     }
     throw e;
   }
@@ -92,37 +92,37 @@ function syncBitvavoMetBewaking_(volledig) {
 
 function syncBitvavoIntern_(volledig) {
   const props = PropertiesService.getScriptProperties();
-  const beurs = aanbieder_(); // zie aanbieders.gs (Scripteigenschap AANBIEDER)
+  const beurs = exchange_(); // see exchanges.gs (Script Property EXCHANGE)
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
+  const sheet = ss.getSheetByName('Overview') || ss.getSheets()[0];
 
-  // 1. Live BTC/EUR koers ophalen
+  // 1. Fetch the live BTC/EUR price
   const priceRes = UrlFetchApp.fetch('https://api.bitvavo.com/v2/ticker/price?market=BTC-EUR');
   const liveKoers = parseFloat(JSON.parse(priceRes.getContentText()).price);
-  if (!(liveKoers > 0)) throw new Error('De koersbron (openbare marktdata van Bitvavo) gaf geen geldige koers terug.');
+  if (!(liveKoers > 0)) throw new Error('The price source (Bitvavo public market data) did not return a valid price.');
 
-  // 2. Saldo op de beurs (BTC: beschikbaar + in open orders; euro's: verkocht maar nog niet naar de bank)
-  const saldoBeurs = beurs.saldo();
+  // 2. Balance on the exchange (BTC: available + in open orders; euros: sold but not yet sent to the bank)
+  const saldoBeurs = beurs.balance();
   const bitvavoBtc = Number(saldoBeurs && saldoBeurs.btc);
-  if (!(bitvavoBtc >= 0)) throw new Error(beurs.naam + ' gaf geen geldig BTC-saldo terug.');
+  if (!(bitvavoBtc >= 0)) throw new Error(beurs.name + ' did not return a valid BTC balance.');
   const eurSaldo = typeof saldoBeurs.eur === 'number' && isFinite(saldoBeurs.eur) ? saldoBeurs.eur : null;
 
-  // Zware ronde (orders, transacties, tabbladen): om de ZWARE_RONDE_MIN minuten, of meteen als een saldo
-  // veranderd is (kopen, verkopen, opnemen), of bij handmatig verversen. De rest gebeurt elke minuut.
+  // Heavy round (orders, transactions, tabs): every ZWARE_RONDE_MIN minutes, or right away when a balance
+  // changed (buy, sell, withdraw), or on a manual refresh. The rest happens every minute.
   const saldi = bitvavoBtc.toFixed(8) + '|' + (eurSaldo === null ? '?' : eurSaldo.toFixed(2));
   const vorigeZwaar = Number(props.getProperty('SYNC_ZWAAR_LAATST') || 0);
   const zwaar = volledig !== false || saldi !== props.getProperty('SYNC_SALDI') ||
     Date.now() - vorigeZwaar >= ZWARE_RONDE_MIN * 60000;
 
-  // 5. High Water Mark bijwerken
+  // 5. Update the high-water mark (highest price)
   let hwm = parseFloat(props.getProperty('HIGH_WATER_MARK') || '0');
   if (liveKoers > hwm) {
     hwm = liveKoers;
     props.setProperty('HIGH_WATER_MARK', hwm.toString());
   }
 
-  // 7. Waarden wegschrijven naar Overzicht (koers en aantal elke minuut)
+  // 7. Write values to Overview (price and amount every minute)
   const nu = new Date();
   sheet.getRange('B4').setValue(liveKoers);
   sheet.getRange('B5').setValue(TREZOR_BTC + bitvavoBtc);
@@ -130,8 +130,8 @@ function syncBitvavoIntern_(volledig) {
   sheet.getRange('B18').setValue(Utilities.formatDate(nu, 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm'));
 
   if (zwaar) {
-    // 3. Afgehandelde verkooporders + mailmelding bij een nieuwe order
-    const orders = beurs.afgerondeVerkopen(TRANSACTIES_VANAF.getTime());
+    // 3. Filled sell orders + e-mail on a new order
+    const orders = beurs.filledSells(TRANSACTIES_VANAF.getTime());
 
     const notifiedIds = JSON.parse(props.getProperty('NOTIFIED_SELL_ORDER_IDS') || '[]');
     const nieuweUitgevoerdeOrders = [];
@@ -139,18 +139,18 @@ function syncBitvavoIntern_(volledig) {
     let extraVerkochtNetto = 0;
 
     (Array.isArray(orders) ? orders : []).forEach(order => {
-      const brutoEur = Number(order.brutoEur) || 0;
-      const feeEur = Number(order.kostenEur) || 0;
+      const brutoEur = Number(order.grossEur) || 0;
+      const feeEur = Number(order.feeEur) || 0;
       const nettoEur = brutoEur - feeEur;
       const btc = Number(order.btc) || 0;
-      const koers = btc > 0 ? brutoEur / btc : (Number(order.prijs) || liveKoers);
-      const tijd = order.tijd instanceof Date ? order.tijd : new Date(order.tijd);
+      const koers = btc > 0 ? brutoEur / btc : (Number(order.price) || liveKoers);
+      const tijd = order.time instanceof Date ? order.time : new Date(order.time);
       const datumTijd = Utilities.formatDate(tijd, 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm');
 
       extraVerkochtNetto += nettoEur;
-      afgehandeldeOrders.push([datumTijd, 'Verkoop', koers, btc, brutoEur, feeEur, nettoEur, String(order.id)]);
+      afgehandeldeOrders.push([datumTijd, 'Sell', koers, btc, brutoEur, feeEur, nettoEur, String(order.id)]);
 
-      // Alleen recente orders melden: de lijst met gemelde orders wordt ingekort (een Scripteigenschap mag max. 9 KB zijn)
+      // Only report recent orders: the list of reported orders is trimmed (a Script Property may be at most 9 KB)
       const recent = Date.now() - tijd.getTime() < 3 * 24 * 3600 * 1000;
       if (recent && !notifiedIds.includes(order.id)) {
         nieuweUitgevoerdeOrders.push({ id: order.id, btc: btc, koers: koers, netto: nettoEur });
@@ -158,18 +158,18 @@ function syncBitvavoIntern_(volledig) {
       }
     });
 
-    // 4./6. Marktsignalen (14-daagse RSI & SMA200) en signaal (alleen nog voor de sheet)
+    // 4./6. Market signals (14-day RSI & SMA200) and signal (only for the sheet)
     const { rsi, sma200 } = berekenMarktIndicatoren_();
-    let signaal = 'Neutraal — Ladder laten lopen';
-    if (rsi >= 70) signaal = 'Oververhit (RSI ≥ 70) — Winst afromen';
-    else if (rsi <= 35) signaal = 'Oververkocht (RSI ≤ 35) — Dip / Bijkopen';
-    else if (sma200 > 0 && liveKoers < sma200) signaal = 'Onder SMA200 — Voorzichtig / Dip-zone';
+    let signaal = 'Neutral — let the ladder run';
+    if (rsi >= 70) signaal = 'Overheated (RSI ≥ 70) — take profit';
+    else if (rsi <= 35) signaal = 'Oversold (RSI ≤ 35) — dip / buy';
+    else if (sma200 > 0 && liveKoers < sma200) signaal = 'Below SMA200 — careful / dip zone';
 
-    // Al naar de bank: start + euro-opnames daarna + euro's die nog op de beurs staan.
-    // Zo telt elke verkoop mee, ook via de eenvoudige verkoopknop in de app.
+    // Already to the bank: start + euro withdrawals since then + euros still on the exchange.
+    // This way every sale counts, including those through the simple sell button in the app.
     const opgenomen = berekenOpgenomen_(beurs, eurSaldo);
-    // Lukt het ophalen niet, dan de vorige waarde laten staan (de oude berekening mist verkopen via de
-    // eenvoudige knop en latere opnames); alleen als B7 nog leeg is die oude berekening als begin.
+    // If fetching fails, keep the previous value (the old calculation misses sales through the
+    // simple button and later withdrawals); only when B7 is still empty use that old calculation as a start.
     if (opgenomen !== null) sheet.getRange('B7').setValue(opgenomen);
     else if (sheet.getRange('B7').getValue() === '') sheet.getRange('B7').setValue(START_GEZETTE_WINST_BANK + extraVerkochtNetto);
     sheet.getRange('B13').setValue(rsi);
@@ -177,43 +177,43 @@ function syncBitvavoIntern_(volledig) {
     sheet.getRange('B17').setValue(signaal);
     SpreadsheetApp.flush();
 
-    // 8. Openstaande en afgehandelde orders bijwerken
+    // 8. Update open and filled orders
     syncOpenstaandeOrders_(ss, beurs, liveKoers);
     syncAfgehandeldeOrders_(ss, afgehandeldeOrders);
 
-    // Alle transacties (aankopen, verkopen, stortingen, opnames) in tabblad 'Transacties'
-    let historieOk = false; // true = verkoopmails gaan via de rekeninggeschiedenis
-    try { historieOk = syncTransacties_(ss, beurs); } catch (e) { Logger.log('Transacties bijwerken mislukt: ' + e); }
+    // All transactions (buys, sells, deposits, withdrawals) in the 'Transactions' tab
+    let historieOk = false; // true = sale e-mails go through the account history
+    try { historieOk = syncTransacties_(ss, beurs); } catch (e) { Logger.log('Updating transactions failed: ' + e); }
 
-    // 11. E-mailmelding sturen bij nieuw uitgevoerde verkooporders
+    // 11. Send an e-mail for newly filled sell orders
     if (nieuweUitgevoerdeOrders.length > 0) {
       props.setProperty('NOTIFIED_SELL_ORDER_IDS', JSON.stringify(notifiedIds.slice(-MAX_GEMELDE_IDS)));
-      if (!historieOk) stuurVerkoopMail_(nieuweUitgevoerdeOrders, sheet, beurs.naam); // anders al gemeld via de rekeninggeschiedenis
+      if (!historieOk) stuurVerkoopMail_(nieuweUitgevoerdeOrders, sheet, beurs.name); // otherwise already reported through the account history
     }
   }
   SpreadsheetApp.flush();
 
-  // 9. Dagelijkse historie bijwerken (1 regel per dag voor de verloopgrafiek)
+  // 9. Update the daily history (1 row per day for the history chart)
   logDagelijkseHistorie_(ss, sheet, nu, liveKoers);
 
-  // 10. Automatische Box 3-snapshot op 1 januari
+  // 10. Automatic year-start snapshot on 1 January
   if (Utilities.formatDate(nu, 'Europe/Amsterdam', 'dd-MM') === '01-01') {
-    schrijfBox3Snapshot_(ss, sheet, nu, liveKoers, bitvavoBtc, 'Automatische 1 januari peildatum');
+    schrijfBox3Snapshot_(ss, sheet, nu, liveKoers, bitvavoBtc, 'Automatic 1 January snapshot');
   }
 
-  // 12. Seintje: Bitcoin is het gekozen bedrag + marge meer waard dan de inleg
+  // 12. Alert: the Bitcoin is worth the chosen amount + margin more than the investment
   controleerUithaalSeintje_(props, sheet, liveKoers, TREZOR_BTC + bitvavoBtc);
 
-  // 13. Koersalarm, weekoverzicht (zondag) en Box 3-herinnering (1 januari)
-  try { controleerKoersAlarm_(props, liveKoers); } catch (e) { Logger.log('Koersalarm mislukt: ' + e); }
-  try { controleerBeweging_(props, liveKoers, nu); } catch (e) { Logger.log('Bewegingsmelding mislukt: ' + e); }
-  try { stuurWeekmail_(props, ss, sheet, nu); } catch (e) { Logger.log('Weekmail mislukt: ' + e); }
-  try { stuurBox3Herinnering_(props, ss, nu); } catch (e) { Logger.log('Box 3-mail mislukt: ' + e); }
-  try { stuurTrezorHerinnering_(props, nu); } catch (e) { Logger.log('Trezor-herinnering mislukt: ' + e); }
+  // 13. Price alarm, weekly summary (Sunday) and year-start reminder (1 January)
+  try { controleerKoersAlarm_(props, liveKoers); } catch (e) { Logger.log('Price alarm failed: ' + e); }
+  try { controleerBeweging_(props, liveKoers, nu); } catch (e) { Logger.log('Price-move alert failed: ' + e); }
+  try { stuurWeekmail_(props, ss, sheet, nu); } catch (e) { Logger.log('Weekly e-mail failed: ' + e); }
+  try { stuurBox3Herinnering_(props, ss, nu); } catch (e) { Logger.log('Year-start e-mail failed: ' + e); }
+  try { stuurTrezorHerinnering_(props, nu); } catch (e) { Logger.log('Hardware-wallet reminder failed: ' + e); }
 
-  // 14. Tabblad "Dashboard": dezelfde onderdelen als de website, als reserve in de sheet
+  // 14. "Dashboard" tab: the same parts as the website, as a backup in the sheet
   if (zwaar) {
-    try { SpreadsheetApp.flush(); schrijfDashboardTab_(ss, liveKoers); } catch (e) { Logger.log('Tabblad Dashboard mislukt: ' + e); }
+    try { SpreadsheetApp.flush(); schrijfDashboardTab_(ss, liveKoers); } catch (e) { Logger.log('Dashboard tab failed: ' + e); }
     props.setProperty('SYNC_SALDI', saldi);
     props.setProperty('SYNC_ZWAAR_LAATST', String(Date.now()));
   }
@@ -222,22 +222,22 @@ function syncBitvavoIntern_(volledig) {
 function maakBox3Snapshot() {
   syncBitvavo();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
+  const sheet = ss.getSheetByName('Overview') || ss.getSheets()[0];
   const liveKoers = parseFloat(sheet.getRange('B4').getValue() || 0);
   const totaalBtc = parseFloat(sheet.getRange('B5').getValue() || 0);
   const bitvavoBtc = Math.max(0, totaalBtc - TREZOR_BTC);
-  schrijfBox3Snapshot_(ss, sheet, new Date(), liveKoers, bitvavoBtc, 'Handmatige snapshot');
+  schrijfBox3Snapshot_(ss, sheet, new Date(), liveKoers, bitvavoBtc, 'Manual snapshot');
 }
 
 function schrijfBox3Snapshot_(ss, sheet, datum, liveKoers, bitvavoBtc, toelichting) {
-  const box3Sheet = ss.getSheetByName('Jaaroverzicht / Box 3');
+  const box3Sheet = ss.getSheetByName('Year Overview');
   if (!box3Sheet) return;
 
   const peildatumStr = Utilities.formatDate(datum, 'Europe/Amsterdam', 'dd-MM-yyyy');
   const lastRow = box3Sheet.getLastRow();
 
-  // Voorkom dubbele automatische peildatum op dezelfde dag
-  if (toelichting.indexOf('Automatische') === 0 && lastRow >= 2) {
+  // Avoid a duplicate automatic snapshot on the same day
+  if (toelichting.indexOf('Automatic') === 0 && lastRow >= 2) {
     const bestaandeDatums = box3Sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().flat();
     if (bestaandeDatums.includes(peildatumStr)) return;
   }
@@ -249,13 +249,13 @@ function schrijfBox3Snapshot_(ss, sheet, datum, liveKoers, bitvavoBtc, toelichti
 
   const rij = [peildatumStr, liveKoers, TREZOR_BTC, bitvavoBtc, totaalBtc, waardeBtc, opgenomen, totaleWaarde, toelichting];
   const eersteCel = box3Sheet.getRange('A2').getDisplayValue();
-  const doelRij = eersteCel.indexOf('Wordt automatisch') === 0 ? 2 : lastRow + 1;
+  const doelRij = eersteCel.indexOf('Filled automatically') === 0 ? 2 : lastRow + 1;
 
   box3Sheet.getRange(doelRij, 1, 1, 9).setValues([rij]);
 }
 
 function logDagelijkseHistorie_(ss, sheet, datum, liveKoers) {
-  const histSheet = ss.getSheetByName('Historie');
+  const histSheet = ss.getSheetByName('History');
   if (!histSheet) return;
 
   const vandaagStr = Utilities.formatDate(datum, 'Europe/Amsterdam', 'dd-MM-yyyy');
@@ -270,7 +270,7 @@ function logDagelijkseHistorie_(ss, sheet, datum, liveKoers) {
     const datums = histSheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().flat();
     const idx = datums.indexOf(vandaagStr);
     if (idx !== -1) {
-      doelRij = idx + 2; // Werk de meting van vandaag bij
+      doelRij = idx + 2; // Update today's measurement
     }
   }
 
@@ -278,16 +278,16 @@ function logDagelijkseHistorie_(ss, sheet, datum, liveKoers) {
 }
 
 function syncAfgehandeldeOrders_(ss, afgehandeldeOrders) {
-  const filledSheet = ss.getSheetByName('Afgehandelde Orders');
+  const filledSheet = ss.getSheetByName('Filled Orders');
   if (!filledSheet) return;
 
   schrijfRijen_(filledSheet, afgehandeldeOrders.length ? afgehandeldeOrders
-    : [['Nog geen afgehandelde verkooporders', '', '', '', '', '', '', '']], 8);
+    : [['No filled sell orders yet', '', '', '', '', '', '', '']], 8);
 }
 
 /**
- * Schrijft rijen vanaf rij 2 en wist daarna alleen wat er van vroeger nog onder staat.
- * Zo is het tabblad nooit even leeg (de website kan het op elk moment lezen).
+ * Writes rows from row 2 and then clears only what is still left below from before.
+ * This way the tab is never empty for a moment (the website can read it at any time).
  */
 function schrijfRijen_(sh, rijen, kolommen) {
   const oud = sh.getLastRow();
@@ -331,24 +331,24 @@ function berekenMarktIndicatoren_() {
 }
 
 function syncOpenstaandeOrders_(ss, beurs, liveKoers) {
-  const orderSheet = ss.getSheetByName('Openstaande Orders');
+  const orderSheet = ss.getSheetByName('Open Orders');
   if (!orderSheet) return;
 
   const openOrders = beurs.openOrders();
 
   if (!Array.isArray(openOrders) || openOrders.length === 0) {
-    schrijfRijen_(orderSheet, [['Geen openstaande BTC-EUR orders gevonden', '', '', '', '', '']], 6);
+    schrijfRijen_(orderSheet, [['No open BTC-EUR orders found', '', '', '', '', '']], 6);
     return;
   }
 
   const rows = openOrders
     .map(order => {
-      const type = order.kant === 'verkoop' ? 'Verkoop' : 'Koop';
-      const limietPrijs = Number(order.prijs) || 0;
+      const type = order.side === 'sell' ? 'Sell' : 'Buy';
+      const limietPrijs = Number(order.price) || 0;
       const aantalBtc = Number(order.btc) || 0;
       const waardeEur = limietPrijs * aantalBtc;
       const afstandPct = liveKoers > 0 ? (limietPrijs - liveKoers) / liveKoers : 0;
-      const status = order.deels ? 'Deels uitgevoerd' : 'Open';
+      const status = order.partial ? 'Partly filled' : 'Open';
       return [type, limietPrijs, aantalBtc, waardeEur, afstandPct, status];
     })
     .sort((a, b) => a[1] - b[1]);
@@ -361,46 +361,46 @@ function stuurVerkoopMail_(nieuweOrders, sheet, naam) {
   const totaleWinstEur = sheet.getRange('B9').getDisplayValue();
   const totaleWinstPct = sheet.getRange('B10').getDisplayValue();
 
-  let tekst = 'Er is een verkooporder uitgevoerd op ' + naam + ':\n\n';
+  let tekst = 'A sell order was filled on ' + naam + ':\n\n';
   nieuweOrders.forEach(o => {
-    tekst += `- Verkocht: ${o.btc.toFixed(8)} BTC op € ${o.koers.toFixed(2)}\n`;
-    tekst += `  Netto opbrengst: € ${o.netto.toFixed(2)}\n\n`;
+    tekst += `- Sold: ${o.btc.toFixed(8)} BTC at € ${o.koers.toFixed(2)}\n`;
+    tekst += `  Net proceeds: € ${o.netto.toFixed(2)}\n\n`;
   });
-  tekst += `Actuele totale winst in je dashboard: ${totaleWinstEur} (${totaleWinstPct})\n`;
+  tekst += `Current total profit on your dashboard: ${totaleWinstEur} (${totaleWinstPct})\n`;
 
-  stuurMailStil_(naam + ': Verkooporder uitgevoerd', tekst, 'verkoop');
+  stuurMailStil_(naam + ': sell order filled', tekst, 'verkoop');
 }
 
 // ===========================================================================
-// Web-API voor het BTC-dashboard (Cloudflare Pages)
-// Aanroep: GET <web-app-url>?token=<DASHBOARD_TOKEN>
-// De token staat in Projectinstellingen -> Scripteigenschappen -> DASHBOARD_TOKEN
-// (eenmalig aanmaken via de functie maakDashboardToken).
+// Web API for the BitCheck website (Cloudflare Pages)
+// Call: GET <web-app-url>?token=<DASHBOARD_TOKEN>
+// The token is in Project Settings -> Script Properties -> DASHBOARD_TOKEN
+// (created once by the function maakDashboardToken).
 // ===========================================================================
 
 function doGet(e) {
   const verwacht = PropertiesService.getScriptProperties().getProperty('DASHBOARD_TOKEN');
   const par = (e && e.parameter) || {};
   const token = String(par.token || '');
-  if (!verwacht) return jsonOutput_({ error: 'DASHBOARD_TOKEN is nog niet ingesteld.' });
-  // Hoofdsleutel (DASHBOARD_TOKEN) = hoofdapparaat; eigen sleutel per apparaat = meekijken.
+  if (!verwacht) return jsonOutput_({ error: 'DASHBOARD_TOKEN has not been set yet.' });
+  // Master key (DASHBOARD_TOKEN) = main device; a device's own key = view only.
   let rol;
   try {
     rol = token === verwacht ? 'hoofd' : (apparaatSleutelKlopt_(par.apparaat, token) ? 'kijk' : '');
   } catch (err) {
-    // Storing bij het lezen van de apparatenlijst: niet "Ongeldige token" zeggen (dan wist iemand zijn koppeling).
-    Logger.log('Sleutelcontrole mislukt: ' + err);
-    return jsonOutput_({ error: 'Het lukte even niet. Probeer het zo opnieuw.' });
+    // Error while reading the device list: do not say "Invalid token" (then someone would clear their link).
+    Logger.log('Key check failed: ' + err);
+    return jsonOutput_({ error: 'That did not work just now. Please try again shortly.' });
   }
-  if (!rol) return jsonOutput_({ error: 'Ongeldige token.' });
+  if (!rol) return jsonOutput_({ error: 'Invalid token.' });
 
-  // Verbonden apparaten bijhouden (mag het dashboard nooit laten mislukken)
-  try { meldApparaat_(e, rol); } catch (err) { Logger.log('Apparaat bijhouden mislukt: ' + err); }
+  // Keep track of connected devices (must never make the dashboard fail)
+  try { meldApparaat_(e, rol); } catch (err) { Logger.log('Tracking the device failed: ' + err); }
   if (par.actie === 'afmelden') return jsonOutput_({ ok: true });
 
-  // Koppelen, afsluiten en instellingen veranderen: alleen het hoofdapparaat
+  // Linking, disconnecting and changing settings: main device only
   if (['alarm', 'uithaal', 'doel', 'nieuwapparaat', 'afsluiten', 'alleenhoofd'].indexOf(par.actie) >= 0 && rol !== 'hoofd') {
-    return jsonOutput_({ error: 'Dit kan alleen op het hoofdapparaat.' });
+    return jsonOutput_({ error: 'This can only be done on the main device.' });
   }
   if (par.actie === 'nieuwapparaat') return jsonOutput_(nieuwApparaat_());
   if (par.actie === 'alleenhoofd') return jsonOutput_(alleenDitHoofdapparaat_(par.apparaat));
@@ -408,13 +408,13 @@ function doGet(e) {
     const r = sluitApparaatAf_(par.id);
     if (r.error) return jsonOutput_(r);
   }
-  // Home Assistant: alleen de kerncijfers (klein antwoord, alleen lezen)
+  // Home Assistant: only the key figures (small, read-only answer)
   if (par.actie === 'ha') {
-    try { return jsonOutput_(homeAssistantData_(rol)); } catch (err) { return jsonOutput_({ error: 'Fout bij lezen van de sheet: ' + err.message }); }
+    try { return jsonOutput_(homeAssistantData_(rol)); } catch (err) { return jsonOutput_({ error: 'Error reading the sheet: ' + err.message }); }
   }
 
   try {
-    // Koersalarm instellen vanaf het dashboard (vervangt het vorige alarm)
+    // Set the price alarm from the dashboard (replaces the previous alarm)
     if (e.parameter.actie === 'alarm') {
       const lees = (x) => { const n = Math.round(parseFloat(String(x || '').replace(',', '.'))); return n > 0 && n < 100000000 ? n : null; };
       const a = {};
@@ -423,13 +423,13 @@ function doGet(e) {
       if (onder) a.onder = onder;
       PropertiesService.getScriptProperties().setProperty('KOERS_ALARM', JSON.stringify(a));
     }
-    // Bedrag voor het zakgeld-seintje (schuif op de website). Opnieuw beginnen bij 'wacht',
-    // zodat het seintje bij het nieuwe bedrag opnieuw (en op het juiste moment) komt.
+    // Amount for the pocket-money alert (slider on the website). Start again at 'wacht' (waiting),
+    // so the alert for the new amount comes again (and at the right moment).
     if (e.parameter.actie === 'uithaal') {
       const n = Math.round(parseFloat(String(e.parameter.bedrag || '').replace(',', '.')));
       if (n >= UITHAAL_BEDRAG_MIN && n <= UITHAAL_BEDRAG_MAX) {
-        // Eerst wachten tot een lopende sync klaar is (zelfde slot als syncBitvavo), anders kan die
-        // de oude fase terugschrijven en valt het seintje voor het nieuwe bedrag weg.
+        // First wait until a running sync is finished (same lock as syncBitvavo), otherwise it could
+        // write back the old phase and the alert for the new amount would be lost.
         const slot = LockService.getScriptLock();
         const opSlot = slot.tryLock(25000);
         try {
@@ -441,40 +441,40 @@ function doGet(e) {
         } finally { if (opSlot) slot.releaseLock(); }
       }
     }
-    // Jaardoel voor het zakgeld (geldt dan op alle apparaten en in de sheet); leeg = geen doel
+    // Yearly pocket-money goal (then applies on all devices and in the sheet); empty = no goal
     if (e.parameter.actie === 'doel') {
       const n = Math.round(parseFloat(String(e.parameter.bedrag || '').replace(',', '.')));
       PropertiesService.getScriptProperties().setProperty('ZAKGELD_DOEL', String(n > 0 && n < 10000000 ? n : 0));
     }
     const data = bouwDashboardData_();
     data.rol = rol;
-    if (rol !== 'hoofd') delete data.apparaten; // de lijst (en het afsluiten) is alleen voor het hoofdapparaat
+    if (rol !== 'hoofd') delete data.apparaten; // the list (and disconnecting) is for the main device only
     return jsonOutput_(data);
   } catch (err) {
-    return jsonOutput_({ error: 'Fout bij lezen van de sheet: ' + err.message });
+    return jsonOutput_({ error: 'Error reading the sheet: ' + err.message });
   }
 }
 
-/** Naam en website van de beurs voor de website (nooit sleutels). */
-function aanbiederInfo_() {
-  try { const a = aanbieder_(); return { code: a.code, naam: a.naam, website: a.website }; } catch (e) { return { code: '', naam: 'de beurs', website: '' }; }
+/** Name and website of the exchange for the website (never keys). */
+function exchangeInfo_() {
+  try { const a = exchange_(); return { code: a.code, name: a.name, website: a.website }; } catch (e) { return { code: '', name: 'the exchange', website: '' }; }
 }
 
-/** Maakt eenmalig een willekeurige DASHBOARD_TOKEN aan (overschrijft een bestaande niet). */
+/** Creates a random DASHBOARD_TOKEN once (does not overwrite an existing one). */
 function maakDashboardToken() {
   const props = PropertiesService.getScriptProperties();
   if (props.getProperty('DASHBOARD_TOKEN')) {
-    Logger.log('DASHBOARD_TOKEN bestaat al. Bekijk hem bij Projectinstellingen -> Scripteigenschappen.');
+    Logger.log('DASHBOARD_TOKEN already exists. See Project Settings -> Script Properties.');
     return;
   }
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   props.setProperty('DASHBOARD_TOKEN', token);
-  Logger.log('DASHBOARD_TOKEN aangemaakt. Bekijk hem bij Projectinstellingen -> Scripteigenschappen.');
+  Logger.log('DASHBOARD_TOKEN created. See Project Settings -> Script Properties.');
 }
 
 function bouwDashboardData_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ov = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
+  const ov = ss.getSheetByName('Overview') || ss.getSheets()[0];
   const v = ov.getRange('B1:B19').getValues().map(r => r[0]);
   const d = ov.getRange('B1:B19').getDisplayValues().map(r => r[0]);
   const cel = (rij) => v[rij - 1];
@@ -507,11 +507,11 @@ function bouwDashboardData_() {
     jaardoel: jaardoel_(),
     kosten: kostenTotaal_(ss),
     eurSaldoBitvavo: Number(PropertiesService.getScriptProperties().getProperty('EUR_SALDO_BITVAVO')) || 0,
-    aanbieder: aanbiederInfo_(),
+    exchange: exchangeInfo_(),
   };
 
-  // Openstaande Orders: Type | Limietprijs | Aantal BTC | Waarde EUR | Afstand % | Status
-  const openOrders = leesRijen_(ss, 'Openstaande Orders', 6)
+  // Open Orders: Type | Limit price | BTC amount | Value EUR | Distance % | Status
+  const openOrders = leesRijen_(ss, 'Open Orders', 6)
     .filter(r => typeof r.v[1] === 'number')
     .map(r => ({
       type: String(r.v[0]),
@@ -522,8 +522,8 @@ function bouwDashboardData_() {
       status: String(r.v[5]),
     }));
 
-  // Afgehandelde Orders: Datum | Type | Koers | BTC | Bruto | Fee | Netto | Order ID
-  const afgehandeldeOrders = leesRijen_(ss, 'Afgehandelde Orders', 8)
+  // Filled Orders: Date | Type | Price | BTC | Gross | Fee | Net | Order ID
+  const afgehandeldeOrders = leesRijen_(ss, 'Filled Orders', 8)
     .filter(r => typeof r.v[2] === 'number')
     .map(r => ({
       datum: r.d[0],
@@ -536,8 +536,8 @@ function bouwDashboardData_() {
       orderId: String(r.v[7]),
     }));
 
-  // Historie: Datum | Koers | Totale waarde | Winst EUR | Winst %
-  const historie = leesRijen_(ss, 'Historie', 5)
+  // History: Date | Price | Total value | Profit EUR | Profit %
+  const historie = leesRijen_(ss, 'History', 5)
     .filter(r => r.d[0] && typeof r.v[2] === 'number')
     .map(r => ({
       datum: r.d[0],
@@ -547,9 +547,9 @@ function bouwDashboardData_() {
       winstPct: num_(r.v[4]),
     }));
 
-  // Jaaroverzicht / Box 3: Peildatum | BTC-koers | Trezor | Bitvavo | Totaal | Waarde BTC | Opgenomen | Totale waarde | Toelichting
-  const box3 = leesRijen_(ss, 'Jaaroverzicht / Box 3', 9)
-    .filter(r => typeof r.v[1] === 'number')   // sla de uitlegregel over
+  // Year Overview: Date | BTC price | Hardware wallet | Exchange | Total | BTC value | Withdrawn | Total value | Note
+  const box3 = leesRijen_(ss, 'Year Overview', 9)
+    .filter(r => typeof r.v[1] === 'number')   // skip the explanation row
     .map(r => ({
       peildatum: r.v[0] instanceof Date ? Utilities.formatDate(r.v[0], 'Europe/Amsterdam', 'dd-MM-yyyy') : String(r.d[0]),
       koers: num_(r.v[1]),
@@ -562,7 +562,7 @@ function bouwDashboardData_() {
       toelichting: String(r.v[8] || ''),
     }));
 
-  // Release notes: Versie | Datum | Onderdeel | Beschrijving
+  // Release notes: Version | Date | Part | Description
   const releaseNotes = leesRijen_(ss, 'Release notes', 4)
     .filter(r => String(r.v[0]).trim() !== '')
     .map(r => ({
@@ -576,37 +576,37 @@ function bouwDashboardData_() {
 }
 
 // ===========================================================================
-// Apparaten en sleutels.
-//  - Hoofdapparaat: heeft de hoofdsleutel (DASHBOARD_TOKEN). Alleen dat apparaat kan nieuwe apparaten
-//    koppelen (actie=nieuwapparaat), apparaten afsluiten (actie=afsluiten) en instellingen veranderen.
-//  - Elk ander apparaat krijgt bij het koppelen een eigen sleutel (alleen meekijken). Het script bewaart
-//    alleen de SHA-256-vingerafdruk (h), nooit de sleutel zelf. Afsluiten = regel weg = sleutel werkt niet meer.
-//  - Script property APPARATEN: { nummer: { n: naam, t: laatst gezien (ms), h?: vingerafdruk,
-//    hoofd?: true, p?: verloopt (ms, koppelcode nog niet gebruikt) } }.
-//  - Hoofdapparaten zonder eigen sleutel vallen na APPARAAT_ACTIEF_DAGEN af uit de lijst; apparaten met
-//    een eigen sleutel blijven staan tot ze worden afgesloten (anders verliest een zelden gebruikte
-//    tablet zijn toegang). Een nooit gebruikte koppeling vervalt na APPARAAT_KOPPEL_MIN minuten.
-//  - Menu BitCheck → Nieuwe toegangscode maakt de lijst leeg: dan werkt geen enkel oud apparaat meer.
+// Devices and keys.
+//  - Main device: has the master key (DASHBOARD_TOKEN). Only that device can link new devices
+//    (actie=nieuwapparaat), disconnect devices (actie=afsluiten) and change settings.
+//  - Every other device gets its own key when linking (view only). The script stores only
+//    the SHA-256 fingerprint (h), never the key itself. Disconnect = row removed = key no longer works.
+//  - Script property APPARATEN: { id: { n: name, t: last seen (ms), h?: fingerprint,
+//    hoofd?: true, p?: expires (ms, link code not used yet) } }.
+//  - Main devices without their own key drop off the list after APPARAAT_ACTIEF_DAGEN; devices with
+//    their own key stay until they are disconnected (otherwise a rarely used tablet would lose
+//    its access). A link that is never used expires after APPARAAT_KOPPEL_MIN minutes.
+//  - Menu BitCheck → Create new access code empties the list: then no old device works any more.
 // ===========================================================================
-const APPARAAT_ACTIEF_DAGEN = 30;   // hoofdapparaat zonder eigen sleutel: langer niet gezien = opruimen
-const APPARAAT_BIJWERKEN_MIN = 10;  // "laatst gezien" hooguit eens per 10 minuten wegschrijven
-const APPARAAT_KOPPEL_MIN = 10;     // nieuwe sleutel die niet binnen 10 minuten wordt gebruikt, vervalt
-const MAX_APPARATEN = 40;           // Scripteigenschap blijft zo ruim onder 9 KB
+const APPARAAT_ACTIEF_DAGEN = 30;   // main device without its own key: not seen for longer = clean up
+const APPARAAT_BIJWERKEN_MIN = 10;  // write "last seen" at most once every 10 minutes
+const APPARAAT_KOPPEL_MIN = 10;     // a new key that is not used within 10 minutes expires
+const MAX_APPARATEN = 40;           // keeps the Script Property well below 9 KB
 
 function leesApparaten_(props) {
   try { return leesApparatenStreng_(props); } catch (e) { return {}; }
 }
 
 /**
- * Zelfde, maar gooit een fout als de lijst even niet te lezen is (storing bij Google) of beschadigd is.
- * Voor de sleutelcontrole en het wijzigen: een leesfout mag nooit "geen apparaten" betekenen, anders
- * krijgt een gekoppeld apparaat "Geen toegang" of wordt de lijst leeg teruggeschreven.
+ * Same, but throws if the list cannot be read right now (Google outage) or is damaged.
+ * For the key check and for changes: a read error must never mean "no devices", otherwise
+ * a linked device would get "No access" or the list would be written back empty.
  */
 function leesApparatenStreng_(props) {
   const ruw = props.getProperty('APPARATEN');
   if (!ruw) return {};
   const a = JSON.parse(ruw);
-  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('APPARATEN is beschadigd');
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('APPARATEN is damaged');
   return a;
 }
 
@@ -617,27 +617,27 @@ function sleutelHash_(sleutel) {
 
 const geldigNummer_ = (id) => /^[a-z0-9]{16}$/.test(String(id || ''));
 
-/** Klopt de eigen sleutel van dit apparaat? (Nooit gebruikte koppeling: alleen binnen de koppeltijd.) */
+/** Is this device's own key correct? (Link never used: only within the link time.) */
 function apparaatSleutelKlopt_(id, sleutel) {
   if (!geldigNummer_(id) || !/^[a-f0-9]{64}$/.test(String(sleutel || ''))) return false;
-  const x = leesApparatenStreng_(PropertiesService.getScriptProperties())[id]; // leesfout → doGet meldt een storing
+  const x = leesApparatenStreng_(PropertiesService.getScriptProperties())[id]; // read error → doGet reports an outage
   if (!x || !x.h || x.h !== sleutelHash_(sleutel)) return false;
   return !(x.p && Date.now() > x.p);
 }
 
-/** Lijst aanpassen onder een slot (twee apparaten tegelijk mogen elkaars regel niet overschrijven). */
+/** Change the list under a lock (two devices at once must not overwrite each other's row). */
 function wijzigApparaten_(wijzig) {
   const slot = LockService.getUserLock();
   if (!slot.tryLock(5000)) return false;
   try {
     const props = PropertiesService.getScriptProperties();
     let lijst;
-    try { lijst = leesApparatenStreng_(props); } catch (e) { Logger.log('Apparatenlijst niet te lezen, niets gewijzigd: ' + e); return false; }
-    if (wijzig(lijst) === false) return true; // niets veranderd
+    try { lijst = leesApparatenStreng_(props); } catch (e) { Logger.log('Device list unreadable, nothing changed: ' + e); return false; }
+    if (wijzig(lijst) === false) return true; // nothing changed
     const nu = Date.now(), grens = nu - APPARAAT_ACTIEF_DAGEN * 86400000;
     const blijft = (x) => x && (x.p ? x.p > nu : (x.h ? true : x.t >= grens));
     const ids = Object.keys(lijst).filter(k => blijft(lijst[k]))
-      .sort((a, b) => (lijst[b].h ? 1 : 0) - (lijst[a].h ? 1 : 0) || lijst[b].t - lijst[a].t) // sleutels gaan voor
+      .sort((a, b) => (lijst[b].h ? 1 : 0) - (lijst[a].h ? 1 : 0) || lijst[b].t - lijst[a].t) // keys first
       .slice(0, MAX_APPARATEN);
     const schoon = {};
     ids.forEach(k => {
@@ -652,7 +652,7 @@ function wijzigApparaten_(wijzig) {
   } finally { slot.releaseLock(); }
 }
 
-/** Bij elke aanroep: naam en "laatst gezien" bijwerken; actie=afmelden haalt het apparaat weg. */
+/** On every call: update name and "last seen"; actie=afmelden removes the device. */
 function meldApparaat_(e, rol) {
   const par = (e && e.parameter) || {};
   const id = String(par.apparaat || '');
@@ -662,18 +662,18 @@ function meldApparaat_(e, rol) {
   const hoofd = rol === 'hoofd';
   const nu = Date.now();
   const oud = leesApparaten_(PropertiesService.getScriptProperties())[id];
-  // Zonder naam de bekende naam houden (niet overschrijven met "Onbekend apparaat")
-  const naam = opgegeven || (oud && !oud.p && oud.n) || 'Onbekend apparaat';
+  // Without a name keep the known name (do not overwrite with "Unknown device")
+  const naam = opgegeven || (oud && !oud.p && oud.n) || 'Unknown device';
   if (afmelden && !oud) return;
-  if (!afmelden && oud && oud.n === naam && !oud.p && !!oud.hoofd === hoofd && nu - oud.t < APPARAAT_BIJWERKEN_MIN * 60000) return; // niets nieuws
+  if (!afmelden && oud && oud.n === naam && !oud.p && !!oud.hoofd === hoofd && nu - oud.t < APPARAAT_BIJWERKEN_MIN * 60000) return; // nothing new
   let eersteKeer = false, vervangen = 0;
   const gelukt = wijzigApparaten_(function (lijst) {
     if (afmelden) { delete lijst[id]; return; }
     const x = lijst[id] || {};
-    eersteKeer = !!(x.p && x.h); // koppelcode is net gebruikt (binnen het slot: twee gelijktijdige aanroepen geven één mail)
-    // Opnieuw gekoppeld (bijv. een iPhone die zijn gegevens kwijt was): de oude koppeling(en) met dezelfde naam
-    // afsluiten, zodat er geen sleutels blijven werken die niemand meer gebruikt. Hoofdapparaten en
-    // Home Assistant blijven staan. "iPhone · Safari" en "iPhone · app" zijn verschillende namen.
+    eersteKeer = !!(x.p && x.h); // link code was just used (inside the lock: two simultaneous calls give one e-mail)
+    // Linked again (e.g. an iPhone that lost its data): disconnect the old link(s) with the same name,
+    // so no keys keep working that nobody uses any more. Main devices and
+    // Home Assistant stay. "iPhone · Safari" and "iPhone · app" are different names.
     if (eersteKeer && !hoofd) {
       Object.keys(lijst).forEach(function (k) {
         const y = lijst[k];
@@ -681,23 +681,23 @@ function meldApparaat_(e, rol) {
       });
     }
     x.n = naam; x.t = nu;
-    delete x.p; // koppeling is gebruikt
+    delete x.p; // link has been used
     if (hoofd) x.hoofd = true; else delete x.hoofd;
     lijst[id] = x;
   });
-  // Beveiliging: meteen laten weten (ook 's nachts), zodat een onbekende koppeling direct opvalt
+  // Security: report right away (also at night), so an unknown link is noticed immediately
   if (gelukt && eersteKeer) {
-    stuurMail_('BitCheck: nieuw apparaat gekoppeld',
-      'Er is zojuist een nieuw apparaat gekoppeld aan BitCheck: ' + naam + '.\n' +
-      'Tijdstip: ' + Utilities.formatDate(new Date(nu), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm') + '.\n' +
-      (vervangen ? 'De oude koppeling van ' + naam + ' is daarbij afgesloten' + (vervangen > 1 ? ' (' + vervangen + ' stuks)' : '') + '.\n' : '') +
-      '\nWas u dit zelf? Dan hoeft u niets te doen.\n' +
-      'Was u dit niet? Open BitCheck op uw hoofdapparaat, tik op ⚙️ en tik bij dit apparaat op "Afsluiten". ' +
-      'Maak daarna in de sheet een nieuwe toegangscode (menu BitCheck → Nieuwe toegangscode).');
+    stuurMail_('BitCheck: new device linked',
+      'A new device has just been linked to BitCheck: ' + naam + '.\n' +
+      'Time: ' + Utilities.formatDate(new Date(nu), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm') + '.\n' +
+      (vervangen ? 'The old link of ' + naam + ' was disconnected' + (vervangen > 1 ? ' (' + vervangen + ' in total)' : '') + '.\n' : '') +
+      '\nWas this you? Then you do not need to do anything.\n' +
+      'Was this not you? Open BitCheck on your main device, tap ⚙️ and tap "Disconnect" next to this device. ' +
+      'Then create a new access code in the sheet (menu BitCheck → Create new access code).');
   }
 }
 
-/** Hoofdapparaat: nieuwe eigen sleutel maken voor een apparaat dat nog gekoppeld moet worden. */
+/** Main device: create a new key for a device that still has to be linked. */
 function nieuwApparaat_() {
   const tekens = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid());
@@ -707,48 +707,48 @@ function nieuwApparaat_() {
   let vol = false;
   const ok = wijzigApparaten_(function (lijst) {
     if (Object.keys(lijst).filter(k => lijst[k] && lijst[k].h).length >= MAX_APPARATEN - 5) { vol = true; return false; }
-    lijst[id] = { n: 'Nieuw apparaat (nog niet gekoppeld)', t: nu, h: sleutelHash_(sleutel), p: nu + APPARAAT_KOPPEL_MIN * 60000 };
+    lijst[id] = { n: 'New device (not linked yet)', t: nu, h: sleutelHash_(sleutel), p: nu + APPARAAT_KOPPEL_MIN * 60000 };
   });
-  if (vol) return { error: 'Er zijn al te veel apparaten gekoppeld. Sluit eerst een oud apparaat af.' };
-  if (!ok) return { error: 'Het lukte even niet. Probeer het opnieuw.' };
+  if (vol) return { error: 'Too many devices are linked already. Disconnect an old device first.' };
+  if (!ok) return { error: 'That did not work just now. Please try again.' };
   return { apparaat: id, sleutel: sleutel, geldigMin: APPARAAT_KOPPEL_MIN };
 }
 
-/** Hoofdapparaat: een ander apparaat afsluiten (zijn sleutel werkt daarna niet meer). */
+/** Main device: disconnect another device (its key no longer works afterwards). */
 function sluitApparaatAf_(id) {
-  if (!geldigNummer_(id)) return { error: 'Onbekend apparaat.' };
+  if (!geldigNummer_(id)) return { error: 'Unknown device.' };
   let gevonden = false;
   const ok = wijzigApparaten_(function (lijst) {
     if (!lijst[id]) return false;
     gevonden = true;
     delete lijst[id];
   });
-  if (!ok) return { error: 'Het lukte even niet. Probeer het opnieuw.' };
-  return gevonden ? { ok: true } : { error: 'Dit apparaat staat niet (meer) in de lijst.' };
+  if (!ok) return { error: 'That did not work just now. Please try again.' };
+  return gevonden ? { ok: true } : { error: 'This device is not (or no longer) in the list.' };
 }
 
 /**
- * Hoofdapparaat: alleen dit apparaat blijft hoofdapparaat. Maakt een nieuwe hoofdsleutel die alleen dit
- * apparaat terugkrijgt; andere apparaten met de oude hoofdsleutel werken niet meer (apparaten met een eigen
- * sleutel blijven werken). Lukt het opslaan op het apparaat niet: menu BitCheck → Nieuwe toegangscode.
+ * Main device: only this device stays the main device. Creates a new master key that only this
+ * device gets back; other devices with the old master key stop working (devices with their own
+ * key keep working). If saving on the device fails: menu BitCheck → Create new access code.
  */
 function alleenDitHoofdapparaat_(id) {
   const nieuw = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   const ok = wijzigApparaten_(function (lijst) {
     Object.keys(lijst).forEach(k => { if (k !== id && lijst[k] && lijst[k].hoofd && !lijst[k].h) delete lijst[k]; });
   });
-  if (!ok) return { error: 'Het lukte even niet. Probeer het opnieuw.' };
+  if (!ok) return { error: 'That did not work just now. Please try again.' };
   PropertiesService.getScriptProperties().setProperty('DASHBOARD_TOKEN', nieuw);
-  const naam = (leesApparaten_(PropertiesService.getScriptProperties())[id] || {}).n || 'onbekend apparaat';
-  stuurMail_('BitCheck: hoofdapparaat veranderd',
-    'De hoofdsleutel van BitCheck is zojuist vernieuwd. Alleen dit apparaat is nu hoofdapparaat: ' + naam + '.\n' +
-    'Tijdstip: ' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm') + '.\n\n' +
-    'Was u dit zelf? Dan hoeft u niets te doen.\n' +
-    'Was u dit niet? Maak dan meteen in de sheet een nieuwe toegangscode (menu BitCheck → Nieuwe toegangscode) en koppel uw eigen apparaten opnieuw.');
+  const naam = (leesApparaten_(PropertiesService.getScriptProperties())[id] || {}).n || 'unknown device';
+  stuurMail_('BitCheck: main device changed',
+    'The BitCheck master key has just been renewed. Only this device is now the main device: ' + naam + '.\n' +
+    'Time: ' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm') + '.\n\n' +
+    'Was this you? Then you do not need to do anything.\n' +
+    'Was this not you? Then immediately create a new access code in the sheet (menu BitCheck → Create new access code) and link your own devices again.');
   return { token: nieuw };
 }
 
-/** Voor het hoofdapparaat en het tabblad Dashboard: alle apparaten, nieuwste eerst (zonder vingerafdruk). */
+/** For the main device and the Dashboard tab: all devices, newest first (without fingerprint). */
 function apparatenLijst_() {
   const lijst = leesApparaten_(PropertiesService.getScriptProperties());
   const nu = Date.now(), grens = nu - APPARAAT_ACTIEF_DAGEN * 86400000;
@@ -778,22 +778,22 @@ function jsonOutput_(obj) {
 }
 
 // ===========================================================================
-// vulHistorieAan — eenmalig: ontbrekende dagen in tabblad "Historie" aanvullen
-// vanaf de startdatum (Overzicht!B2) t/m gisteren.
-// Aanname: het aantal BTC is sinds de startdatum niet veranderd.
+// vulHistorieAan — one-off: fill in missing days in the "History" tab
+// from the start date (Overview!B2) up to yesterday.
+// Assumption: the amount of BTC has not changed since the start date.
 // ===========================================================================
 function vulHistorieAan() {
   const tz = 'Europe/Amsterdam';
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ov = ss.getSheetByName('Overzicht');
-  const hist = ss.getSheetByName('Historie');
+  const ov = ss.getSheetByName('Overview');
+  const hist = ss.getSheetByName('History');
 
   const startTxt = ov.getRange('B2').getDisplayValue().trim();       // dd-MM-yyyy
   const inleg = Number(ov.getRange('B3').getValue());
   const aantalBtc = Number(ov.getRange('B5').getValue());
   const opgenomen = Number(ov.getRange('B7').getValue());
   const [sd, sm, sy] = startTxt.split('-').map(Number);
-  if (!sd || !inleg || !aantalBtc) throw new Error('Startdatum, inleg of aantal BTC ontbreekt in Overzicht.');
+  if (!sd || !inleg || !aantalBtc) throw new Error('Start date, investment or amount of BTC is missing in Overview.');
 
   const last = hist.getLastRow();
   const bestaand = last >= 2 ? hist.getRange(2, 1, last - 1, 5).getValues() : [];
@@ -827,25 +827,25 @@ function vulHistorieAan() {
     hist.getRange(2, 1, sorted.length, 1).setNumberFormat('@');
     hist.getRange(2, 1, sorted.length, 5).setValues(sorted);
   }
-  Logger.log('Historie aangevuld: ' + toegevoegd + ' dag(en) toegevoegd, totaal ' + sorted.length + ' rijen: ' + sorted.map(r => r[0]).join(', '));
+  Logger.log('History filled in: ' + toegevoegd + ' day(s) added, ' + sorted.length + ' rows in total: ' + sorted.map(r => r[0]).join(', '));
 }
 
 // ===========================================================================
-// Zakgeld-seintjes
-//  bedrag : wat er uitgehaald wordt (zelf gekozen, standaard UITHAAL_BEDRAG_EUR)
-//  grens  : bedrag + veiligheidsmarge (10%, minstens € 20); pas dan komt het seintje,
-//           zodat er na het verkopen nog wat speling is als de prijs intussen beweegt
-//  fase 'wacht'   : Bitcoin nog geen 'grens' meer waard dan de inleg
-//  fase 'klaar'   : wel -> mail 1 ("u kunt nu verkopen, wacht eventueel nog even") en de hoogste prijs volgen
-//  fase 'verkoop' : prijs zakt UITHAAL_DALING_PCT onder de hoogste prijs (maar nooit
-//                   onder de grens) -> mail 2 ("nu verkopen")
-//  Terug naar 'wacht' zodra het overschot onder 75% van het bedrag zakt (bijv. na het uithalen).
+// Pocket-money alerts
+//  bedrag : what is taken out (chosen by the user, default UITHAAL_BEDRAG_EUR)
+//  grens  : amount + safety margin (10%, at least € 20); only then does the alert come,
+//           so there is still some room after selling if the price moves in the meantime
+//  phase 'wacht'   (waiting) : Bitcoin is not yet worth 'grens' more than the investment
+//  phase 'klaar'   (ready)   : it is -> mail 1 ("you can sell now, or wait a bit") and follow the highest price
+//  phase 'verkoop' (sell)    : price drops UITHAAL_DALING_PCT below the highest price (but never
+//                              below the threshold) -> mail 2 ("sell now")
+//  Back to 'wacht' as soon as the surplus drops below 75% of the amount (e.g. after taking it out).
 // ===========================================================================
 
-/** Veiligheidsmarge bij een bedrag (zelfde formule als margeVoor() op de website). */
+/** Safety margin for an amount (same formula as margeVoor() on the website). */
 function uithaalMarge_(bedrag) { return Math.max(UITHAAL_MARGE_MIN, Math.round(bedrag * UITHAAL_MARGE_PCT)); }
 
-/** Gekozen bedrag, marge, grens en resetgrens. */
+/** Chosen amount, margin, threshold and reset threshold. */
 function uithaalInstelling_() {
   const v = Number(PropertiesService.getScriptProperties().getProperty('UITHAAL_BEDRAG'));
   const bedrag = v >= UITHAAL_BEDRAG_MIN && v <= UITHAAL_BEDRAG_MAX ? v : UITHAAL_BEDRAG_EUR;
@@ -863,12 +863,12 @@ function controleerUithaalSeintje_(props, sheet, liveKoers, aantalBtc) {
   if (!fase) fase = props.getProperty('UITHAAL_SEINTJE_GEMELD') === '1' ? 'klaar' : 'wacht';
   props.deleteProperty('UITHAAL_SEINTJE_GEMELD');
   let piek = Number(props.getProperty('UITHAAL_PIEK') || 0);
-  // Aantal BTC bij mail 1: is het nu minder, dan heeft u zelf verkocht en is er geen mail 2 meer nodig
+  // Amount of BTC at mail 1: if it is lower now, you sold yourself and mail 2 is no longer needed
   const btcBijMail1 = Number(props.getProperty('UITHAAL_BTC') || 0);
   const zelfVerkocht = btcBijMail1 > 0 && aantalBtc < btcBijMail1 * 0.999;
 
   if (overschot < ins.reset) {
-    // Na mail 1 zo snel gezakt dat het moment voor mail 2 binnen één minuut voorbij was: toch nog laten weten
+    // After mail 1 the price fell so fast that the moment for mail 2 passed within one minute: still let them know
     if (fase === 'klaar' && btcBijMail1 > 0 && !zelfVerkocht) stuurNuVerkopenMail_(piek || liveKoers, liveKoers, overschot, ins, true);
     props.setProperty('UITHAAL_FASE', 'wacht');
     props.deleteProperty('UITHAAL_PIEK');
@@ -876,8 +876,8 @@ function controleerUithaalSeintje_(props, sheet, liveKoers, aantalBtc) {
     return;
   }
 
-  // Na mail 1 of 2 zelf verkocht: geen 'nu verkopen' meer, het seintje begint opnieuw te tellen
-  // (zit er daarna nog genoeg winst in, dan komt bij de volgende ronde weer mail 1).
+  // Sold yourself after mail 1 or 2: no more 'sell now', the alert starts counting again
+  // (if there is still enough profit afterwards, mail 1 comes again in the next round).
   if (zelfVerkocht && (fase === 'klaar' || fase === 'verkoop')) {
     props.setProperty('UITHAAL_FASE', 'wacht');
     props.deleteProperty('UITHAAL_PIEK');
@@ -891,14 +891,14 @@ function controleerUithaalSeintje_(props, sheet, liveKoers, aantalBtc) {
     props.setProperty('UITHAAL_PIEK', String(liveKoers));
     props.setProperty('UITHAAL_BTC', String(aantalBtc));
     const verkoopBij = Math.max(liveKoers * (1 - UITHAAL_DALING_PCT), grensKoers);
-    stuurMail_('Bitcoin: u kunt nu ' + eurTekst_(ins.bedrag) + ' zakgeld uithalen',
-      'Goed nieuws!\n\n' +
-      '1 Bitcoin kost nu ' + eurTekst_(liveKoers) + '.\n' +
-      'Uw Bitcoin is nu ' + eurTekst_(overschot) + ' meer waard dan uw inleg (' + eurTekst_(inleg) + ').\n' +
-      'U kunt nu veilig voor ' + eurTekst_(ins.bedrag) + ' verkopen: er zit nog ' + eurTekst_(overschot - ins.bedrag) + ' speling boven, en uw inleg blijft gewoon staan.\n\n' +
-      'Tip: wacht eventueel nog even. Zolang de prijs stijgt, wordt het alleen maar meer.\n' +
-      'Wij houden de hoogste prijs bij. Zakt de prijs ' + Math.round(UITHAAL_DALING_PCT * 100) + '% onder de hoogste stand (nu: bij ' + eurTekst_(verkoopBij) + ' per Bitcoin), dan krijgt u een tweede mail: "ALERT VERKOOP NU!".\n\n' +
-      'Wilt u niet wachten? Dan kunt u ook nu al verkopen bij ' + beursNaam_() + '.');
+    stuurMail_('Bitcoin: you can now take out ' + eurTekst_(ins.bedrag) + ' of pocket money',
+      'Good news!\n\n' +
+      '1 Bitcoin now costs ' + eurTekst_(liveKoers) + '.\n' +
+      'Your Bitcoin is now worth ' + eurTekst_(overschot) + ' more than your investment (' + eurTekst_(inleg) + ').\n' +
+      'You can now safely sell ' + eurTekst_(ins.bedrag) + ' worth: there is still ' + eurTekst_(overschot - ins.bedrag) + ' of room above it, and your investment stays as it is.\n\n' +
+      'Tip: you may want to wait a little. As long as the price rises, it only gets more.\n' +
+      'We keep track of the highest price. If the price drops ' + Math.round(UITHAAL_DALING_PCT * 100) + '% below the peak (now: at ' + eurTekst_(verkoopBij) + ' per Bitcoin), you will get a second e-mail: "ALERT: SELL NOW!".\n\n' +
+      'Do not want to wait? Then you can also sell right now on ' + exchangeName_() + '.');
     return;
   }
 
@@ -909,34 +909,34 @@ function controleerUithaalSeintje_(props, sheet, liveKoers, aantalBtc) {
     props.setProperty('UITHAAL_FASE', 'verkoop');
     stuurNuVerkopenMail_(piek, liveKoers, overschot, ins, false);
   }
-  // fase 'verkoop': niets meer sturen tot het overschot onder de resetgrens is gezakt
+  // phase 'verkoop': send nothing more until the surplus has dropped below the reset threshold
 }
 
-/** Mail 2 "nu verkopen". snel = de prijs zakte binnen één minuut voorbij het verkoopmoment. */
+/** Mail 2 "sell now". snel (fast) = the price fell past the sell moment within one minute. */
 function stuurNuVerkopenMail_(piek, liveKoers, overschot, ins, snel) {
   const bedrag = overschot >= ins.bedrag ? ins.bedrag : Math.floor(overschot / 10) * 10;
   if (bedrag < 10) {
-    stuurMail_('Bitcoin: de prijs is snel gezakt, nu geen zakgeld',
-      'De prijs van Bitcoin is snel gezakt: van ' + eurTekst_(piek) + ' naar ' + eurTekst_(liveKoers) + '.\n' +
-      'Uw Bitcoin is nu niet meer waard dan uw inleg, dus er is nu geen zakgeld om uit te halen.\n' +
-      'Uw inleg blijft gewoon staan. Het seintje begint opnieuw: u krijgt weer een mail als ' + eurTekst_(ins.bedrag) + ' er opnieuw in zit.');
+    stuurMail_('Bitcoin: the price fell fast, no pocket money right now',
+      'The Bitcoin price fell fast: from ' + eurTekst_(piek) + ' to ' + eurTekst_(liveKoers) + '.\n' +
+      'Your Bitcoin is now no longer worth more than your investment, so there is no pocket money to take out right now.\n' +
+      'Your investment stays as it is. The alert starts again: you will get another e-mail when ' + eurTekst_(ins.bedrag) + ' is available again.');
     return;
   }
-  // Onderwerp en eerste zin op verzoek van de gebruiker (14-12-2026).
-  stuurMail_('ALERT VERKOOP NU!',
-    'Dit is nu de juiste prijs om te verkopen, verkoop nu je winst!\n\n' +
-    'De prijs van Bitcoin zakt' + (snel ? ' snel' : '') + ' van de hoogste stand (' + eurTekst_(piek) + ') naar ' + eurTekst_(liveKoers) + '.\n' +
-    (snel ? 'Het ging zo snel dat er nu minder over is dan ' + eurTekst_(ins.bedrag) + '. Wilt u toch iets vastzetten, dan kan dat nu.\n\n'
-          : 'Dit is een goed moment om uw zakgeld vast te zetten.\n\n') +
-    'Zo doet u dat bij ' + beursNaam_() + ':\n' +
-    '1. Verkoop voor ' + eurTekst_(bedrag) + ' aan Bitcoin.\n' +
-    "2. Maak de euro's over naar uw bankrekening.\n\n" +
-    'Uw Bitcoin is nu ' + eurTekst_(overschot) + ' meer waard dan uw inleg. Uw inleg blijft gewoon staan.\n' +
-    'Let op: de prijs verandert steeds. Kijk in de app wat het op dit moment is.' +
-    (snel ? '\n\nHet seintje begint daarna opnieuw te tellen.' : ''));
+  // Subject and first sentence are deliberately short and direct.
+  stuurMail_('ALERT: SELL NOW!',
+    'This is the right price to sell now, take your profit now!\n\n' +
+    'The Bitcoin price is dropping' + (snel ? ' fast' : '') + ' from the peak (' + eurTekst_(piek) + ') to ' + eurTekst_(liveKoers) + '.\n' +
+    (snel ? 'It went so fast that there is now less left than ' + eurTekst_(ins.bedrag) + '. If you still want to lock in something, you can do it now.\n\n'
+          : 'This is a good moment to lock in your pocket money.\n\n') +
+    'This is how you do it on ' + exchangeName_() + ':\n' +
+    '1. Sell ' + eurTekst_(bedrag) + ' worth of Bitcoin.\n' +
+    '2. Transfer the euros to your bank account.\n\n' +
+    'Your Bitcoin is now worth ' + eurTekst_(overschot) + ' more than your investment. Your investment stays as it is.\n' +
+    'Note: the price changes all the time. Check the app for the current price.' +
+    (snel ? '\n\nThe alert then starts counting again.' : ''));
 }
 
-// Jaardoel zakgeld: getal, 0 = bewust geen doel, null = nog nooit ingesteld (website gebruikt dan haar eigen waarde)
+// Yearly pocket-money goal: number, 0 = deliberately no goal, null = never set (the website then uses its own value)
 function jaardoel_() {
   const v = PropertiesService.getScriptProperties().getProperty('ZAKGELD_DOEL');
   return v === null ? null : (Number(v) || 0);
@@ -958,7 +958,7 @@ function uithaalInfo_() {
 
 function eurTekst_(n) {
   const r = Math.round(Number(n));
-  return '€ ' + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, '.').replace(/^/, r < 0 ? '-' : '');
+  return '€ ' + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ',').replace(/^/, r < 0 ? '-' : '');
 }
 
 function stuurMail_(onderwerp, tekst, bijlagen) {
@@ -969,15 +969,15 @@ function stuurMail_(onderwerp, tekst, bijlagen) {
 }
 
 // ===========================================================================
-// Stille uren (Amsterdamse tijd): niet-dringende mails wachten tot de ochtend.
-//  - Wachten: koersalarm, verkoop uitgevoerd, storing/hersteld, grote beweging
-//    (eigen nachtlogica), Box 3 op 1 januari.
-//  - Altijd direct: €200-seintje en 'nu verkopen' (tijdgevoelig), weekmail (overdag).
-//  - Wachtrij in Scripteigenschap MAIL_WACHTRIJ; de eerste ophaalronde na STIL_TOT
-//    verstuurt alles. Is een storing in de nacht al verholpen, dan vervallen beide mails.
+// Quiet hours (Amsterdam time): non-urgent e-mails wait until the morning.
+//  - Waiting: price alarm, sell order filled, outage/recovered, big price move
+//    (own night logic), year-start reminder on 1 January.
+//  - Always right away: pocket-money alert and 'sell now' (time-sensitive), weekly e-mail (daytime).
+//  - Queue in Script Property MAIL_WACHTRIJ; the first fetch round after STIL_TOT
+//    sends everything. If an outage at night was already fixed, both e-mails are dropped.
 // ===========================================================================
-const STIL_VAN = 22; // vanaf 22:00 ...
-const STIL_TOT = 8;  // ... tot 8:00
+const STIL_VAN = 22; // from 22:00 ...
+const STIL_TOT = 8;  // ... until 8:00
 
 function isStilUur_(nu) {
   const uur = Number(Utilities.formatDate(nu || new Date(), 'Europe/Amsterdam', 'H'));
@@ -989,52 +989,52 @@ function leesWachtrij_(props) {
   catch (e) { return []; }
 }
 
-/** Zoals stuurMail_, maar tijdens de stille uren in de wachtrij. soort: label, bijv. 'storing' of 'hersteld'. */
+/** Like stuurMail_, but queued during quiet hours. soort (kind): label, e.g. 'storing' (outage) or 'hersteld' (recovered). */
 function stuurMailStil_(onderwerp, tekst, soort) {
   const nu = new Date();
   if (!isStilUur_(nu)) { stuurMail_(onderwerp, tekst); return; }
   const props = PropertiesService.getScriptProperties();
   let rij = leesWachtrij_(props);
   if (soort === 'hersteld' && rij.some(function (m) { return m.soort === 'storing'; })) {
-    rij = rij.filter(function (m) { return m.soort !== 'storing'; }); // storing al verholpen: geen van beide mails
+    rij = rij.filter(function (m) { return m.soort !== 'storing'; }); // outage already fixed: neither e-mail
   } else {
     rij.push({ onderwerp: onderwerp, tekst: tekst, soort: soort || '', tijd: nu.getTime() });
   }
-  // Een Scripteigenschap mag niet te groot worden: oudste eerst laten vallen.
+  // A Script Property must not get too big: drop the oldest first.
   while (rij.length > 1 && JSON.stringify(rij).length > 8000) rij.shift();
   if (rij.length) props.setProperty('MAIL_WACHTRIJ', JSON.stringify(rij)); else props.deleteProperty('MAIL_WACHTRIJ');
 }
 
-/** Na de stille uren: wachtende mails versturen, met het tijdstip erbij. */
+/** After the quiet hours: send the waiting e-mails, with the time added. */
 function verstuurWachtrij_() {
   if (isStilUur_(new Date())) return;
   const props = PropertiesService.getScriptProperties();
   const rij = leesWachtrij_(props);
   if (!rij.length) return;
-  props.deleteProperty('MAIL_WACHTRIJ'); // eerst wissen: nooit twee keer sturen
+  props.deleteProperty('MAIL_WACHTRIJ'); // clear first: never send twice
   rij.forEach(function (m) {
     const tijd = Utilities.formatDate(new Date(m.tijd), 'Europe/Amsterdam', 'HH:mm');
-    stuurMail_(m.onderwerp, '(Deze melding is van vannacht ' + tijd + ' uur. Hij is tot de ochtend bewaard.)\n\n' + m.tekst);
+    stuurMail_(m.onderwerp, '(This message is from last night at ' + tijd + '. It was kept until the morning.)\n\n' + m.tekst);
   });
 }
 
 // ===========================================================================
-// Tabblad "Transacties": alles wat de beurs aan transacties kent, nieuwste bovenaan.
-//  - Aankopen en verkopen (BTC-EUR)
-//  - Euro's gestort (bank -> beurs) en opgenomen (beurs -> bank)
-//  - Bitcoin ontvangen en verzonden (bijv. naar de Trezor-kluis)
-// Wordt bij elke ophaalronde helemaal opnieuw geschreven, behalve als de aanbieder geen transacties
-// levert (bijv. Handmatig): dan blijft het tabblad zoals het is.
-// Geeft true als de verkoopmails via deze lijst gaan (alle verkopen staan erin).
+// "Transactions" tab: every transaction the exchange knows, newest at the top.
+//  - Buys and sells (BTC-EUR)
+//  - Euros deposited (bank -> exchange) and withdrawn (exchange -> bank)
+//  - Bitcoin received and sent (e.g. to a hardware wallet)
+// Rewritten completely on every fetch round, unless the exchange provides no transactions
+// (e.g. Manual): then the tab is left as it is.
+// Returns true if the sale e-mails go through this list (all sales are in it).
 // ===========================================================================
 function syncTransacties_(ss, beurs) {
-  const tx = beurs.transacties();
-  if (!tx || !Array.isArray(tx.rijen)) return false;
-  const rijen = tx.rijen.map(t => transactieRij_(t, beurs.naam))
+  const tx = beurs.transactions();
+  if (!tx || !Array.isArray(tx.rows)) return false;
+  const rijen = tx.rows.map(t => transactionRow_(t, beurs.name))
     .filter(r => r && r[0] instanceof Date && !isNaN(r[0].getTime()));
-  schrijfTransacties_(ss, rijen, beurs.naam);
-  if (!tx.compleet) return false;
-  meldNieuweVerkopen_(rijen, ss, beurs.naam);
+  schrijfTransacties_(ss, rijen, beurs.name);
+  if (!tx.complete) return false;
+  meldNieuweVerkopen_(rijen, ss, beurs.name);
   return true;
 }
 
@@ -1042,24 +1042,24 @@ function schrijfTransacties_(ss, rijen, naam) {
   rijen = rijen.filter(x => x[0] instanceof Date && x[0] >= TRANSACTIES_VANAF);
   rijen.sort((x, y) => y[0] - x[0]);
 
-  let sh = ss.getSheetByName('Transacties');
-  if (!sh) sh = ss.insertSheet('Transacties');
-  const kop = ['Datum & tijd', 'Soort', 'Bitcoin (+ erbij / − eraf)', 'Koers (EUR)', 'Bedrag (EUR)', 'Kosten (EUR)', 'Netto (+ ontvangen / − betaald)', 'Status', 'Referentie'];
+  let sh = ss.getSheetByName('Transactions');
+  if (!sh) sh = ss.insertSheet('Transactions');
+  const kop = ['Date & time', 'Type', 'Bitcoin (+ in / − out)', 'Price (EUR)', 'Amount (EUR)', 'Fee (EUR)', 'Net (+ received / − paid)', 'Status', 'Reference'];
   const n = kop.length;
 
   sh.getRange(1, 1, 1, n).setValues([kop]);
 
-  // Kopopmaak gelijk aan de andere tabbladen
-  const voorbeeld = ss.getSheetByName('Afgehandelde Orders');
+  // Header formatting like the other tabs
+  const voorbeeld = ss.getSheetByName('Filled Orders');
   if (voorbeeld) voorbeeld.getRange(1, 1).copyFormatToRange(sh, 1, n, 1, 1);
   else sh.getRange(1, 1, 1, n).setFontWeight('bold');
   sh.setFrozenRows(1);
 
   if (!rijen.length) {
-    schrijfRijen_(sh, [['Nog geen transacties gevonden bij ' + naam + '.', '', '', '', '', '', '', '', '']], n);
+    schrijfRijen_(sh, [['No transactions found yet on ' + naam + '.', '', '', '', '', '', '', '', '']], n);
     return;
   }
-  schrijfRijen_(sh, rijen, n); // eerst schrijven, dan de rest eronder wissen: nooit even leeg
+  schrijfRijen_(sh, rijen, n); // write first, then clear the rest below: never empty for a moment
   sh.getRange(2, 1, rijen.length, 1).setNumberFormat('dd-mm-yyyy hh:mm');
   sh.getRange(2, 3, rijen.length, 1).setNumberFormat('+0.00000000;-0.00000000;""');
   sh.getRange(2, 4, rijen.length, 4).setNumberFormat('€ #,##0.00;€ -#,##0.00;""');
@@ -1070,45 +1070,45 @@ function schrijfTransacties_(ss, rijen, naam) {
 }
 
 // ===========================================================================
-// "Al naar de bank gehaald" (Overzicht!B7)
-//   = START_GEZETTE_WINST_BANK (Scripteigenschap START_OPGENOMEN_EUR)
-//   + alle euro-opnames naar de bank daarna
-//   + euro's die nog op de beurs staan (verkocht, nog niet overgemaakt)
-// Werkt voor elke manier van verkopen. Geeft null bij een fout (dan blijft de oude berekening).
+// "Already withdrawn to the bank" (Overview!B7)
+//   = START_GEZETTE_WINST_BANK (Script Property START_WITHDRAWN_EUR)
+//   + all euro withdrawals to the bank after that
+//   + euros still on the exchange (sold, not yet transferred)
+// Works for every way of selling. Returns null on an error (then the old calculation stays).
 // ===========================================================================
 function berekenOpgenomen_(beurs, eurSaldo) {
   try {
-    const opnames = Number(beurs.euroOpnames(OPNAMES_TELLEN_VANAF)) || 0;
+    const opnames = Number(beurs.euroWithdrawals(OPNAMES_TELLEN_VANAF)) || 0;
     let saldo = eurSaldo;
-    if (!(typeof saldo === 'number' && isFinite(saldo))) saldo = beurs.saldo().eur;
-    if (!(typeof saldo === 'number' && isFinite(saldo))) throw new Error('euro-saldo onbekend');
+    if (!(typeof saldo === 'number' && isFinite(saldo))) saldo = beurs.balance().eur;
+    if (!(typeof saldo === 'number' && isFinite(saldo))) throw new Error('euro balance unknown');
     PropertiesService.getScriptProperties().setProperty('EUR_SALDO_BITVAVO', String(saldo));
     return Math.round((START_GEZETTE_WINST_BANK + opnames + saldo) * 100) / 100;
   } catch (e) {
-    Logger.log('Opgenomen berekenen mislukt: ' + e);
+    Logger.log('Calculating withdrawn amount failed: ' + e);
     return null;
   }
 }
 
-// Zakgeld voor het dashboard: euro-opnames naar de bank sinds de startdatum (uit tabblad Transacties)
+// Pocket money for the dashboard: euro withdrawals to the bank since the start date (from the Transactions tab)
 function zakgeldLijst_(ss, startTxt) {
-  const sh = ss.getSheetByName('Transacties');
+  const sh = ss.getSheetByName('Transactions');
   if (!sh || sh.getLastRow() < 2) return [];
   const p = String(startTxt || '').split('-').map(Number);
   const start = p.length === 3 ? new Date(p[2], p[1] - 1, p[0]).getTime() : 0;
   return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues()
-    .filter(r => r[0] instanceof Date && String(r[1]).indexOf('Euro opgenomen') === 0 && r[0].getTime() >= start
-      && ['Geannuleerd', 'Mislukt'].indexOf(String(r[7])) < 0)
+    .filter(r => r[0] instanceof Date && String(r[1]).indexOf('EUR withdrawn') === 0 && r[0].getTime() >= start
+      && ['Cancelled', 'Failed'].indexOf(String(r[7])) < 0)
     .map(r => ({ datum: Utilities.formatDate(r[0], 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm'), eur: Number(r[4]) || 0 }));
 }
 
-// Alle aankopen voor de stippen in de koersgrafiek (uit tabblad Transacties).
-// Ook kopen via de eenvoudige koopknop in de app, die niet bij Afgehandelde Orders staan.
+// All buys for the dots in the price chart (from the Transactions tab).
+// Including buys through the simple buy button in the app, which are not in Filled Orders.
 function aankopenLijst_(ss) {
-  const sh = ss.getSheetByName('Transacties');
+  const sh = ss.getSheetByName('Transactions');
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, 8).getValues()
-    .filter(r => r[0] instanceof Date && String(r[1]) === 'Aankoop' && ['Geannuleerd', 'Mislukt'].indexOf(String(r[7])) < 0)
+    .filter(r => r[0] instanceof Date && String(r[1]) === 'Buy' && ['Cancelled', 'Failed'].indexOf(String(r[7])) < 0)
     .map(r => {
       const bedrag = Number(r[4]) || 0, kosten = Number(r[5]) || 0;
       return {
@@ -1117,17 +1117,17 @@ function aankopenLijst_(ss) {
         koers: Number(r[3]) || null,
         bedrag: bedrag,
         kosten: kosten,
-        totaal: Math.abs(Number(r[6])) || bedrag + kosten, // betaald inclusief kosten
+        totaal: Math.abs(Number(r[6])) || bedrag + kosten, // paid including fees
       };
     });
 }
 
-// Alle verkopen voor het dashboard (uit tabblad Transacties), nieuwste eerst
+// All sells for the dashboard (from the Transactions tab), newest first
 function verkopenLijst_(ss) {
-  const sh = ss.getSheetByName('Transacties');
+  const sh = ss.getSheetByName('Transactions');
   if (!sh || sh.getLastRow() < 2) return [];
   return sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues()
-    .filter(r => r[0] instanceof Date && String(r[1]) === 'Verkoop')
+    .filter(r => r[0] instanceof Date && String(r[1]) === 'Sell')
     .map(r => ({
       datum: Utilities.formatDate(r[0], 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm:ss'),
       btc: Math.abs(Number(r[2]) || 0),
@@ -1139,13 +1139,13 @@ function verkopenLijst_(ss) {
 }
 
 // ===========================================================================
-// Verkoopmail via de rekeninggeschiedenis: werkt voor elke manier van verkopen
-// (eenvoudige verkoopknop in de app én klaargezette opdrachten).
-// Bij de allereerste keer worden bestaande verkopen alleen genoteerd, niet gemaild.
+// Sale e-mail through the account history: works for every way of selling
+// (simple sell button in the app and prepared orders).
+// The very first time, existing sales are only recorded, not e-mailed.
 // ===========================================================================
 function meldNieuweVerkopen_(rijen, ss, naam) {
   const props = PropertiesService.getScriptProperties();
-  const verkopen = rijen.filter(r => r[1] === 'Verkoop' && r[8]);
+  const verkopen = rijen.filter(r => r[1] === 'Sell' && r[8]);
   const opgeslagen = props.getProperty('GEMELDE_VERKOOP_TX');
   if (opgeslagen === null) {
     props.setProperty('GEMELDE_VERKOOP_TX', JSON.stringify(verkopen.map(r => String(r[8])).slice(-MAX_GEMELDE_IDS)));
@@ -1159,25 +1159,25 @@ function meldNieuweVerkopen_(rijen, ss, naam) {
 
   const cent = (n) => {
     const d = (Math.round(Math.abs(Number(n)) * 100) / 100).toFixed(2).split('.');
-    return '€ ' + d[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + d[1];
+    return '€ ' + d[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + d[1];
   };
-  const btc = (n) => Math.abs(Number(n)).toFixed(8).replace('.', ',');
-  const ov = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
+  const btc = (n) => Math.abs(Number(n)).toFixed(8);
+  const ov = ss.getSheetByName('Overview') || ss.getSheets()[0];
   SpreadsheetApp.flush();
-  let tekst = (nieuw.length === 1 ? 'Er is Bitcoin verkocht' : 'Er is ' + nieuw.length + ' keer Bitcoin verkocht') + ' op ' + naam + ':\n\n';
+  let tekst = (nieuw.length === 1 ? 'Bitcoin was sold' : 'Bitcoin was sold ' + nieuw.length + ' times') + ' on ' + naam + ':\n\n';
   nieuw.sort((a, b) => a[0] - b[0]).forEach(r => {
-    tekst += '- ' + Utilities.formatDate(r[0], 'Europe/Amsterdam', 'dd-MM-yyyy') + ' om ' + Utilities.formatDate(r[0], 'Europe/Amsterdam', 'HH:mm:ss') + '\n' +
-      '  ' + btc(r[2]) + ' BTC verkocht à ' + cent(r[3]) + ' per Bitcoin\n' +
-      '  Opbrengst ' + cent(r[4]) + (r[5] ? ' − kosten ' + cent(r[5]) : '') + ' = ' + cent(r[6]) + '\n\n';
+    tekst += '- ' + Utilities.formatDate(r[0], 'Europe/Amsterdam', 'dd-MM-yyyy') + ' at ' + Utilities.formatDate(r[0], 'Europe/Amsterdam', 'HH:mm:ss') + '\n' +
+      '  ' + btc(r[2]) + ' BTC sold at ' + cent(r[3]) + ' per Bitcoin\n' +
+      '  Proceeds ' + cent(r[4]) + (r[5] ? ' − fee ' + cent(r[5]) : '') + ' = ' + cent(r[6]) + '\n\n';
   });
-  tekst += 'Het geld staat nu op uw rekening bij ' + naam + '. Maak het over naar uw bank, dan telt het in het dashboard mee als zakgeld.\n\n' +
-    'Totale winst in het dashboard: ' + ov.getRange('B9').getDisplayValue() + ' (' + ov.getRange('B10').getDisplayValue() + ')';
-  stuurMailStil_(nieuw.length === 1 ? 'Bitcoin verkocht: ' + cent(nieuw[0][6]) + ' ontvangen' : 'Bitcoin verkocht (' + nieuw.length + ' keer)', tekst, 'verkoop');
+  tekst += 'The money is now in your account on ' + naam + '. Transfer it to your bank, then it counts as pocket money on the dashboard.\n\n' +
+    'Total profit on the dashboard: ' + ov.getRange('B9').getDisplayValue() + ' (' + ov.getRange('B10').getDisplayValue() + ')';
+  stuurMailStil_(nieuw.length === 1 ? 'Bitcoin sold: ' + cent(nieuw[0][6]) + ' received' : 'Bitcoin sold (' + nieuw.length + ' times)', tekst, 'verkoop');
 }
 
 // ===========================================================================
-// Koersalarm: e-mail als de prijs boven of onder een gekozen bedrag komt.
-// In te stellen via menu BitCheck in de sheet. Gaat één keer af en staat daarna uit.
+// Price alarm: e-mail when the price goes above or below a chosen amount.
+// Set it through menu BitCheck in the sheet. Goes off once and is then switched off.
 // ===========================================================================
 function koersAlarm_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('KOERS_ALARM') || '{}') || {}; }
@@ -1189,33 +1189,33 @@ function controleerKoersAlarm_(props, koers) {
   const a = koersAlarm_();
   let veranderd = false;
   if (a.boven && koers >= a.boven) {
-    stuurMailStil_('Koersalarm: Bitcoin is boven ' + eurTekst_(a.boven),
-      '1 Bitcoin kost nu ' + eurTekst_(koers) + '. Dat is boven uw grens van ' + eurTekst_(a.boven) + '.\n\n' +
-      'Dit alarm staat nu uit. Een nieuw alarm instellen kan in de sheet: menu BitCheck → Koersalarm instellen…', 'koersalarm');
+    stuurMailStil_('Price alarm: Bitcoin is above ' + eurTekst_(a.boven),
+      '1 Bitcoin now costs ' + eurTekst_(koers) + '. That is above your limit of ' + eurTekst_(a.boven) + '.\n\n' +
+      'This alarm is now switched off. You can set a new alarm in the sheet: menu BitCheck → Set price alarm…', 'koersalarm');
     delete a.boven; veranderd = true;
   }
   if (a.onder && koers <= a.onder) {
-    stuurMailStil_('Koersalarm: Bitcoin is onder ' + eurTekst_(a.onder),
-      '1 Bitcoin kost nu ' + eurTekst_(koers) + '. Dat is onder uw grens van ' + eurTekst_(a.onder) + '.\n\n' +
-      'Dit alarm staat nu uit. Een nieuw alarm instellen kan in de sheet: menu BitCheck → Koersalarm instellen…', 'koersalarm');
+    stuurMailStil_('Price alarm: Bitcoin is below ' + eurTekst_(a.onder),
+      '1 Bitcoin now costs ' + eurTekst_(koers) + '. That is below your limit of ' + eurTekst_(a.onder) + '.\n\n' +
+      'This alarm is now switched off. You can set a new alarm in the sheet: menu BitCheck → Set price alarm…', 'koersalarm');
     delete a.onder; veranderd = true;
   }
   if (veranderd) props.setProperty('KOERS_ALARM', JSON.stringify(a));
 }
 
 // ===========================================================================
-// Grote koersbeweging: e-mail als de prijs binnen een uur BEWEGING_PCT of meer
-// stijgt of daalt. Alleen een melding, geen advies.
-//  - Gemeten met de slotprijzen van de 5-minutencandles van het afgelopen uur:
-//    de prijs nu tegenover het laagste (stijging) of hoogste (daling) punt.
-//  - Na een melding BEWEGING_PAUZE_UUR geen nieuwe in dezelfde richting.
-//  - Stille uren (STIL_VAN-STIL_TOT): niets sturen, wel onthouden. Daarna komt
-//    één mail "vannacht"; de grootste beweging van de nacht telt.
+// Big price move: e-mail when the price rises or falls BEWEGING_PCT or more within an hour.
+// Only a notification, no advice.
+//  - Measured with the closing prices of the 5-minute candles of the past hour:
+//    the price now against the lowest (rise) or highest (fall) point.
+//  - After a notification, none in the same direction for BEWEGING_PAUZE_UUR hours.
+//  - Quiet hours (STIL_VAN-STIL_TOT): send nothing, but remember it. Afterwards one
+//    "last night" e-mail comes; the biggest move of the night counts.
 // ===========================================================================
 const BEWEGING_PCT = 0.05;
 const BEWEGING_PAUZE_UUR = 3;
 
-/** candles: Bitvavo [[tijd, open, hoog, laag, slot, volume], ...]. Geeft {richting, pct, van, naar} of null. */
+/** candles: Bitvavo [[time, open, high, low, close, volume], ...]. Returns {richting, pct, van, naar} or null. */
 function bewegingInUur_(candles, koers) {
   if (!Array.isArray(candles) || !(koers > 0)) return null;
   const slot = candles.map(function (c) { return parseFloat(c[4]); }).filter(function (p) { return p > 0; });
@@ -1250,11 +1250,11 @@ function controleerBeweging_(props, koers, nu) {
     props.deleteProperty('BEWEGING_NACHT');
     const omhoog = nacht.richting === 'omhoog';
     const tijd = Utilities.formatDate(new Date(nacht.tijd), 'Europe/Amsterdam', 'HH:mm');
-    stuurMail_('Bitcoin is vannacht snel ' + (omhoog ? 'gestegen' : 'gedaald') + ' (' + (omhoog ? '+' : '-') + pctTekst_(nacht.pct) + ' in een uur)',
-      'Vannacht rond ' + tijd + ' uur is de prijs van 1 Bitcoin binnen een uur flink ' + (omhoog ? 'gestegen' : 'gedaald') + ':\n' +
-      'van ' + eurTekst_(nacht.van) + ' naar ' + eurTekst_(nacht.naar) + ' (' + (omhoog ? '+' : '-') + pctTekst_(nacht.pct) + ').\n\n' +
-      'Nu kost 1 Bitcoin ' + eurTekst_(koers) + '.\n\n' +
-      'Dit is alleen een melding, geen advies om te kopen of te verkopen. Op het dashboard ziet u hoe het er nu voor staat.');
+    stuurMail_('Bitcoin ' + (omhoog ? 'rose' : 'fell') + ' fast last night (' + (omhoog ? '+' : '-') + pctTekst_(nacht.pct) + ' in an hour)',
+      'Last night around ' + tijd + ' the price of 1 Bitcoin ' + (omhoog ? 'rose' : 'fell') + ' sharply within an hour:\n' +
+      'from ' + eurTekst_(nacht.van) + ' to ' + eurTekst_(nacht.naar) + ' (' + (omhoog ? '+' : '-') + pctTekst_(nacht.pct) + ').\n\n' +
+      '1 Bitcoin now costs ' + eurTekst_(koers) + '.\n\n' +
+      'This is only a notification, not advice to buy or sell. The dashboard shows where things stand now.');
     props.setProperty('BEWEGING_LAATST', JSON.stringify({ richting: nacht.richting, tijd: nu.getTime() }));
     return;
   }
@@ -1265,17 +1265,17 @@ function controleerBeweging_(props, koers, nu) {
   if (laatst && laatst.richting === b.richting && nu.getTime() - laatst.tijd < BEWEGING_PAUZE_UUR * 3600000) return;
 
   const omhoog = b.richting === 'omhoog';
-  stuurMail_('Bitcoin is snel ' + (omhoog ? 'gestegen' : 'gedaald') + ' (' + (omhoog ? '+' : '-') + pctTekst_(b.pct) + ' in een uur)',
-    'De prijs van 1 Bitcoin is het afgelopen uur flink ' + (omhoog ? 'gestegen' : 'gedaald') + ':\n' +
-    'van ' + eurTekst_(b.van) + ' naar ' + eurTekst_(b.naar) + ' (' + (omhoog ? '+' : '-') + pctTekst_(b.pct) + ').\n\n' +
-    'Dit is alleen een melding, geen advies om te kopen of te verkopen. Op het dashboard ziet u hoe het er nu voor staat.\n' +
-    'U krijgt de komende ' + BEWEGING_PAUZE_UUR + ' uur geen nieuwe melding over een ' + (omhoog ? 'stijging' : 'daling') + '.');
+  stuurMail_('Bitcoin ' + (omhoog ? 'rose' : 'fell') + ' fast (' + (omhoog ? '+' : '-') + pctTekst_(b.pct) + ' in an hour)',
+    'The price of 1 Bitcoin ' + (omhoog ? 'rose' : 'fell') + ' sharply in the past hour:\n' +
+    'from ' + eurTekst_(b.van) + ' to ' + eurTekst_(b.naar) + ' (' + (omhoog ? '+' : '-') + pctTekst_(b.pct) + ').\n\n' +
+    'This is only a notification, not advice to buy or sell. The dashboard shows where things stand now.\n' +
+    'You will not get another notification about a ' + (omhoog ? 'rise' : 'fall') + ' for the next ' + BEWEGING_PAUZE_UUR + ' hours.');
   props.setProperty('BEWEGING_LAATST', JSON.stringify({ richting: b.richting, tijd: nu.getTime() }));
 }
 
-// Totaal betaalde kosten aan de beurs (uit tabblad Transacties)
+// Total fees paid to the exchange (from the Transactions tab)
 function kostenTotaal_(ss) {
-  const sh = ss.getSheetByName('Transacties');
+  const sh = ss.getSheetByName('Transactions');
   if (!sh || sh.getLastRow() < 2) return { totaal: 0, aantal: 0 };
   let totaal = 0, aantal = 0;
   sh.getRange(2, 6, sh.getLastRow() - 1, 1).getValues().forEach(r => {
@@ -1286,40 +1286,40 @@ function kostenTotaal_(ss) {
 }
 
 function pctTekst_(f) {
-  return (Math.round(Number(f) * 1000) / 10).toFixed(1).replace('.', ',') + '%';
+  return (Math.round(Number(f) * 1000) / 10).toFixed(1) + '%';
 }
 
 // ===========================================================================
-// Weekoverzicht: elke zondag (na 10:00) één mail met de stand van zaken.
+// Weekly summary: every Sunday (after 10:00) one e-mail with the current state.
 // ===========================================================================
 function stuurWeekmail_(props, ss, sheet, nu) {
   const tz = 'Europe/Amsterdam';
-  if (Utilities.formatDate(nu, tz, 'u') !== '7') return;          // alleen op zondag
-  if (Number(Utilities.formatDate(nu, tz, 'H')) < 10) return;     // niet vóór 10:00
+  if (Utilities.formatDate(nu, tz, 'u') !== '7') return;          // only on Sunday
+  if (Number(Utilities.formatDate(nu, tz, 'H')) < 10) return;     // not before 10:00
   const vandaag = Utilities.formatDate(nu, tz, 'dd-MM-yyyy');
-  if (props.getProperty('WEEKMAIL_DATUM') === vandaag) return;    // al verstuurd
+  if (props.getProperty('WEEKMAIL_DATUM') === vandaag) return;    // already sent
 
   const tekst = maakWeekmailTekst_(ss, sheet, nu);
-  // Reservekopie van de hele sheet als bijlage (Excel), zodat er elke week een kopie in de mailbox staat
+  // Backup of the whole sheet as an attachment (Excel), so there is a copy in the mailbox every week
   const kopie = reservekopieBlob_(ss, nu);
-  stuurMail_(tekst.onderwerp, tekst.body + (kopie ? '\n\nIn de bijlage: een reservekopie van de sheet (Excel-bestand). Bewaren is genoeg; u hoeft er niets mee te doen.' : ''), kopie ? [kopie] : null);
+  stuurMail_(tekst.onderwerp, tekst.body + (kopie ? '\n\nAttached: a backup of the sheet (Excel file). Keeping it is enough; you do not need to do anything with it.' : ''), kopie ? [kopie] : null);
   props.setProperty('WEEKMAIL_DATUM', vandaag);
 }
 
 // ===========================================================================
-// Reservekopie: de hele sheet als Excel-bestand (alleen gegevens, geen script en geen sleutels).
-// Gaat elke zondag mee met het weekoverzicht; ook via menu BitCheck → Nu een reservekopie mailen.
+// Backup: the whole sheet as an Excel file (data only, no script and no keys).
+// Sent every Sunday with the weekly summary; also through menu BitCheck → E-mail a backup now.
 // ===========================================================================
 function reservekopieBlob_(ss, nu) {
   try {
     const url = 'https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=xlsx';
     const res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) { Logger.log('Reservekopie mislukt: HTTP ' + res.getResponseCode()); return null; }
-    const naam = 'BitCheck reservekopie ' + Utilities.formatDate(nu || new Date(), 'Europe/Amsterdam', 'yyyy-MM-dd') + '.xlsx';
+    if (res.getResponseCode() !== 200) { Logger.log('Backup failed: HTTP ' + res.getResponseCode()); return null; }
+    const naam = 'BitCheck backup ' + Utilities.formatDate(nu || new Date(), 'Europe/Amsterdam', 'yyyy-MM-dd') + '.xlsx';
     PropertiesService.getScriptProperties().setProperty('RESERVEKOPIE_LAATST', new Date().toISOString());
     return res.getBlob().setName(naam);
   } catch (e) {
-    Logger.log('Reservekopie mislukt: ' + e);
+    Logger.log('Backup failed: ' + e);
     return null;
   }
 }
@@ -1328,14 +1328,14 @@ function mailReservekopie() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const kopie = reservekopieBlob_(ss, new Date());
   let ui = null;
-  try { ui = SpreadsheetApp.getUi(); } catch (e) { /* vanuit de editor */ }
-  if (!kopie) { if (ui) ui.alert('Het maken van de reservekopie lukte niet. Probeer het later nog eens.'); return; }
-  stuurMail_('Reservekopie BitCheck', 'In de bijlage: een reservekopie van de sheet (Excel-bestand), gemaakt op ' + datumNL_(new Date()) + '.', [kopie]);
-  if (ui) ui.alert('De reservekopie is naar uw eigen e-mailadres gestuurd.');
+  try { ui = SpreadsheetApp.getUi(); } catch (e) { /* started from the editor */ }
+  if (!kopie) { if (ui) ui.alert('Creating the backup did not work. Please try again later.'); return; }
+  stuurMail_('BitCheck backup', 'Attached: a backup of the sheet (Excel file), made on ' + datumNL_(new Date()) + '.', [kopie]);
+  if (ui) ui.alert('The backup has been sent to your own e-mail address.');
 }
 
 // ===========================================================================
-// Trezor-herinnering: op 2 januari vragen of het vaste Trezor-saldo (TREZOR_BTC) nog klopt.
+// Hardware-wallet reminder: on 2 January ask whether the fixed hardware-wallet balance (HARDWARE_WALLET_BTC) is still right.
 // ===========================================================================
 function stuurTrezorHerinnering_(props, nu) {
   const tz = 'Europe/Amsterdam';
@@ -1343,71 +1343,71 @@ function stuurTrezorHerinnering_(props, nu) {
   if (isStilUur_(nu)) return;
   const jaar = Utilities.formatDate(nu, tz, 'yyyy');
   if (props.getProperty('TREZOR_MAIL_JAAR') === jaar) return;
-  stuurMail_('Klopt het Trezor-saldo nog?', [
-    'Het dashboard rekent met ' + btcTekst_(TREZOR_BTC) + ' op de Trezor.',
-    'Dat getal wordt niet vanzelf bijgewerkt.',
+  stuurMail_('Is the hardware-wallet balance still right?', [
+    'The dashboard counts ' + btcTekst_(TREZOR_BTC) + ' on your hardware wallet.',
+    'That number is not updated automatically.',
     '',
-    'Kijk in Trezor Suite hoeveel Bitcoin er op de Trezor staat.',
-    'Klopt het niet (bijvoorbeeld na een overboeking van of naar ' + beursNaam_() + ')? Pas dan de Scripteigenschap TREZOR_BTC aan.',
+    'Check in your wallet app how much Bitcoin is on the hardware wallet.',
+    'Not right (for example after a transfer from or to ' + exchangeName_() + ')? Then change the Script Property HARDWARE_WALLET_BTC.',
     '',
-    'Deel nooit de herstelzin (de woorden van de Trezor) met iemand, ook niet met hulp of familie via mail of telefoon.',
+    'Never share the recovery phrase (the words of your hardware wallet) with anyone, not even with help desks or family by e-mail or phone.',
   ].join('\n'));
   props.setProperty('TREZOR_MAIL_JAAR', jaar);
 }
 
 // ===========================================================================
-// Nieuwe toegangscode (DASHBOARD_TOKEN): bijvoorbeeld als een telefoon kwijt is.
-// Alle apparaten moeten daarna opnieuw gekoppeld worden; het venster toont een link voor het eerste
-// apparaat (deze computer), de rest kan daarna met de koppelcode. Geen QR-code (bewuste keuze 14-12-2026).
+// New access code (DASHBOARD_TOKEN): for example when a phone is lost.
+// All devices then have to be linked again; the dialog shows a link for the first
+// device (this computer), the rest can use the link code afterwards. No QR code (deliberate choice).
 // ===========================================================================
 function nieuweToegangscode() {
   const ui = SpreadsheetApp.getUi();
-  const ok = ui.alert('Nieuwe toegangscode maken?',
-    'Alle telefoons, tablets en computers die nu het dashboard tonen, krijgen dan geen gegevens meer. ' +
-    'U koppelt daarna eerst deze computer met de link die hierna verschijnt, en de andere apparaten met de koppelcode.\n\n' +
-    'Doe dit bijvoorbeeld als een telefoon kwijt of gestolen is.', ui.ButtonSet.YES_NO);
+  const ok = ui.alert('Create a new access code?',
+    'All phones, tablets and computers that show the dashboard now will then stop getting data. ' +
+    'Afterwards you first link this computer with the link that appears next, and the other devices with the link code.\n\n' +
+    'Do this for example when a phone is lost or stolen.', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
 
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
   PropertiesService.getScriptProperties().setProperty('DASHBOARD_TOKEN', token);
-  PropertiesService.getScriptProperties().deleteProperty('APPARATEN'); // oude apparaten kunnen niet meer verbinden
+  PropertiesService.getScriptProperties().deleteProperty('APPARATEN'); // old devices can no longer connect
 
   const api = ScriptApp.getService().getUrl() || '';
-  const site = String(instelling_('DASHBOARD_URL', '')).replace(/\/+$/, ''); // adres van uw eigen website, bijv. https://jouw-project.pages.dev
+  const site = String(instelling_('DASHBOARD_URL', '')).replace(/\/+$/, ''); // address of your own website, e.g. https://your-project.pages.dev
   const goed = /^https:\/\/script\.google\.com\/.+\/exec$/.test(api) && /^https:\/\/[^/]+/.test(site);
   const link = site + '/?api=' + encodeURIComponent(api) + '&token=' + encodeURIComponent(token);
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const html = HtmlService.createHtmlOutput(
     '<div style="font:16px/1.5 Arial,sans-serif;color:#111">' +
-    '<p><b>De nieuwe toegangscode is bewaard.</b> Koppel nu eerst deze computer:</p>' +
+    '<p><b>The new access code has been saved.</b> Now link this computer first:</p>' +
     (goed
-      ? '<p style="text-align:center;margin:18px 0"><a href="' + esc(link) + '" target="_blank" rel="noopener" style="display:inline-block;background:#111;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Dashboard op deze computer koppelen</a></p>'
-      : '<p style="color:#be123c">Het adres van de web-app of van de website (Scripteigenschap DASHBOARD_URL) is onbekend. Tik op de website bij ⚙️ op "Gegevens wissen" en vul daarna het adres en de nieuwe toegangscode zelf in (Projectinstellingen → Scripteigenschappen → DASHBOARD_TOKEN).</p>') +
-    '<p>Was deze computer al gekoppeld? Tik dan eerst in het dashboard bij ⚙️ op "Gegevens wissen" en klik daarna nog een keer op de knop hierboven (een link overschrijft nooit een gekoppeld apparaat).</p>' +
-    '<p>Telefoon of tablet: tik daar op ⚙️ (was hij al gekoppeld, tik dan eerst onderaan op "Gegevens wissen") en houd het venster open. Kies op deze computer in het dashboard ⚙️ → "Nieuw apparaat koppelen (code)" en typ de 6 cijfers over op de telefoon of tablet.</p>' +
-    '<p style="color:#555;font-size:14px">Stuur de link aan niemand door. Sluit dit venster als u klaar bent.</p></div>'
+      ? '<p style="text-align:center;margin:18px 0"><a href="' + esc(link) + '" target="_blank" rel="noopener" style="display:inline-block;background:#111;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Link the dashboard on this computer</a></p>'
+      : '<p style="color:#be123c">The address of the web app or of the website (Script Property DASHBOARD_URL) is unknown. On the website, tap ⚙️ → "Clear data" and then enter the address and the new access code yourself (Project Settings → Script Properties → DASHBOARD_TOKEN).</p>') +
+    '<p>Was this computer already linked? Then first tap ⚙️ → "Clear data" on the dashboard and click the button above once more (a link never overwrites a linked device).</p>' +
+    '<p>Phone or tablet: tap ⚙️ there (if it was already linked, first tap "Clear data" at the bottom) and keep the window open. On this computer choose ⚙️ → "Link a new device (code)" on the dashboard and type the 6 digits on the phone or tablet.</p>' +
+    '<p style="color:#555;font-size:14px">Do not send the link to anyone. Close this window when you are done.</p></div>'
   ).setWidth(460).setHeight(goed ? 400 : 320);
-  ui.showModalDialog(html, 'Nieuwe toegangscode');
+  ui.showModalDialog(html, 'New access code');
 }
 
 // ===========================================================================
-// Home Assistant: vaste meekijk-sleutel en een klein antwoord (actie=ha)
+// Home Assistant: fixed view-only key and a small answer (actie=ha)
 // ===========================================================================
-const HA_APPARAAT = 'homeassistant001'; // 16 tekens a-z0-9, zoals elk apparaatnummer
+const HA_APPARAAT = 'homeassistant001'; // 16 characters a-z0-9, like every device ID
 
-/** Nieuwe meekijk-sleutel voor Home Assistant (vervangt de vorige; verloopt niet). Geeft { apparaat, sleutel } of { error }. */
+/** New view-only key for Home Assistant (replaces the previous one; does not expire). Returns { apparaat, sleutel } or { error }. */
 function maakHomeAssistantSleutel_() {
   const sleutel = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
   const ok = wijzigApparaten_(function (lijst) {
     lijst[HA_APPARAAT] = { n: 'Home Assistant', t: Date.now(), h: sleutelHash_(sleutel) };
   });
-  return ok ? { apparaat: HA_APPARAAT, sleutel: sleutel } : { error: 'Het lukte even niet. Probeer het opnieuw.' };
+  return ok ? { apparaat: HA_APPARAAT, sleutel: sleutel } : { error: 'That did not work just now. Please try again.' };
 }
 
-/** Kerncijfers voor Home Assistant: zelfde getallen als de website, zonder lijsten. */
+/** Key figures for Home Assistant: same numbers as the website, without lists. */
 function homeAssistantData_(rol) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ov = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
+  const ov = ss.getSheetByName('Overview') || ss.getSheets()[0];
   const v = ov.getRange('B1:B19').getValues().map(r => r[0]);
   const d = ov.getRange('B1:B19').getDisplayValues().map(r => r[0]);
   const o = {
@@ -1431,28 +1431,28 @@ function homeAssistantData_(rol) {
   };
 }
 
-/** Menu BitCheck → Sleutel voor Home Assistant: toont eenmalig de regel voor secrets.yaml. */
+/** Menu BitCheck → Key for Home Assistant: shows the line for secrets.yaml once. */
 function sleutelVoorHomeAssistant() {
   const ui = SpreadsheetApp.getUi();
-  const ok = ui.alert('Sleutel voor Home Assistant maken?',
-    'Home Assistant krijgt een eigen sleutel om mee te kijken (niets veranderen). ' +
-    'Een eerdere sleutel voor Home Assistant werkt daarna niet meer. Afsluiten kan altijd op het hoofdapparaat bij ⚙️.',
+  const ok = ui.alert('Create a key for Home Assistant?',
+    'Home Assistant gets its own key to view (not change anything). ' +
+    'An earlier key for Home Assistant will stop working. You can always disconnect it on the main device under ⚙️.',
     ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
   const api = ScriptApp.getService().getUrl() || '';
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) { ui.alert('Het adres van de web-app kon niet bepaald worden.'); return; }
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(api)) { ui.alert('The address of the web app could not be determined.'); return; }
   const k = maakHomeAssistantSleutel_();
   if (k.error) { ui.alert(k.error); return; }
   const regel = 'bitcheck_url: "' + api + '?actie=ha&apparaat=' + k.apparaat + '&naam=Home%20Assistant&token=' + k.sleutel + '"';
   const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const html = HtmlService.createHtmlOutput(
     '<div style="font:15px/1.5 Arial,sans-serif;color:#111">' +
-    '<p><b>Zet deze regel in Home Assistant in het bestand <code>secrets.yaml</code></b> (map config, bijvoorbeeld met de app File editor). Staat er al een regel <code>bitcheck_url:</code>, vervang die dan.</p>' +
+    '<p><b>Put this line in Home Assistant in the file <code>secrets.yaml</code></b> (config folder, for example with the File editor app). If there is already a line <code>bitcheck_url:</code>, replace it.</p>' +
     '<textarea readonly onclick="this.select()" style="width:100%;height:110px;font:12px monospace">' + esc(regel) + '</textarea>' +
-    '<p>Daarna in Home Assistant: Instellingen → Systeem → Herstarten (of laat het mij doen).</p>' +
-    '<p style="color:#555;font-size:13px">Deel deze regel met niemand. Hij wordt nergens bewaard: sluit u dit venster, dan maakt u later gewoon een nieuwe.</p></div>'
+    '<p>Then in Home Assistant: Settings → System → Restart.</p>' +
+    '<p style="color:#555;font-size:13px">Do not share this line with anyone. It is not stored anywhere: if you close this window, simply create a new one later.</p></div>'
   ).setWidth(520).setHeight(340);
-  ui.showModalDialog(html, 'Sleutel voor Home Assistant');
+  ui.showModalDialog(html, 'Key for Home Assistant');
 }
 
 function maakWeekmailTekst_(ss, sheet, nu) {
@@ -1464,9 +1464,9 @@ function maakWeekmailTekst_(ss, sheet, nu) {
   const winst = Number(sheet.getRange('B9').getValue());
   const winstPct = Number(sheet.getRange('B10').getValue());
 
-  // Stand van een week geleden (tabblad Historie: Datum | Koers | Totale waarde | Winst EUR | Winst %)
+  // Position a week ago (History tab: Date | Price | Total value | Profit EUR | Profit %)
   let vorige = null;
-  const hist = ss.getSheetByName('Historie');
+  const hist = ss.getSheetByName('History');
   if (hist && hist.getLastRow() >= 2) {
     const n = hist.getLastRow() - 1;
     const disp = hist.getRange(2, 1, n, 1).getDisplayValues().flat();
@@ -1477,58 +1477,58 @@ function maakWeekmailTekst_(ss, sheet, nu) {
   }
 
   const regels = [];
-  regels.push('Zo staat het ervoor op zondag ' + vandaag + ':');
+  regels.push('This is where things stand on Sunday ' + vandaag + ':');
   regels.push('');
   regels.push(winst >= 0
-    ? 'We staan ' + eurTekst_(winst) + ' in de plus (' + pctTekst_(winstPct) + ' meer dan we erin hebben gestopt).'
-    : 'We staan ' + eurTekst_(-winst) + ' in de min (' + pctTekst_(-winstPct) + ' minder dan we erin hebben gestopt).');
+    ? 'We are ' + eurTekst_(winst) + ' in profit (' + pctTekst_(winstPct) + ' more than we put in).'
+    : 'We are ' + eurTekst_(-winst) + ' at a loss (' + pctTekst_(-winstPct) + ' less than we put in).');
   if (vorige) {
     const verschil = winst - vorige.winst;
-    regels.push('Vergeleken met vorige week (' + vorige.datum + '): ' +
-      (Math.abs(verschil) < 1 ? 'ongeveer gelijk.' : eurTekst_(Math.abs(verschil)) + (verschil > 0 ? ' beter.' : ' minder.')));
+    regels.push('Compared with last week (' + vorige.datum + '): ' +
+      (Math.abs(verschil) < 1 ? 'about the same.' : eurTekst_(Math.abs(verschil)) + (verschil > 0 ? ' better.' : ' worse.')));
   }
   regels.push('');
-  regels.push('1 Bitcoin kost nu ' + eurTekst_(koers) + (vorige && vorige.koers ? ' (vorige week ' + eurTekst_(vorige.koers) + ').' : '.'));
+  regels.push('1 Bitcoin now costs ' + eurTekst_(koers) + (vorige && vorige.koers ? ' (last week ' + eurTekst_(vorige.koers) + ').' : '.'));
 
-  // Zakgeld-seintje (gekozen bedrag + marge)
+  // Pocket-money alert (chosen amount + margin)
   if (inleg && aantal) {
     const ins = uithaalInstelling_();
     const over = aantal * koers - inleg;
     const grensKoers = (inleg + ins.grens) / aantal;
     regels.push(over >= ins.grens
-      ? 'Uw Bitcoin is ' + eurTekst_(over) + ' meer waard dan de inleg: u kunt ' + eurTekst_(ins.bedrag) + ' zakgeld uithalen.'
-      : 'Tot het seintje voor ' + eurTekst_(ins.bedrag) + ': nog ' + eurTekst_(ins.grens - over) + ' te gaan (bij een prijs van ongeveer ' + eurTekst_(grensKoers) + ').');
+      ? 'Your Bitcoin is worth ' + eurTekst_(over) + ' more than the investment: you can take out ' + eurTekst_(ins.bedrag) + ' of pocket money.'
+      : 'Until the alert for ' + eurTekst_(ins.bedrag) + ': ' + eurTekst_(ins.grens - over) + ' to go (at a price of about ' + eurTekst_(grensKoers) + ').');
   }
 
-  // Zakgeld dit jaar
+  // Pocket money this year
   const jaar = Utilities.formatDate(nu, tz, 'yyyy');
   const zakgeld = zakgeldLijst_(ss, sheet.getRange('B2').getDisplayValue())
     .filter(z => String(z.datum).slice(6, 10) === jaar)
     .reduce((t, z) => t + z.eur, 0);
-  regels.push('Zakgeld naar de bank in ' + jaar + ': ' + eurTekst_(zakgeld) + '.');
+  regels.push('Pocket money to the bank in ' + jaar + ': ' + eurTekst_(zakgeld) + '.');
 
   const a = koersAlarm_();
   if (a.boven || a.onder) {
     regels.push('');
-    regels.push('Koersalarm staat aan: ' + [a.boven ? 'boven ' + eurTekst_(a.boven) : '', a.onder ? 'onder ' + eurTekst_(a.onder) : ''].filter(String).join(' en ') + '.');
+    regels.push('Price alarm is on: ' + [a.boven ? 'above ' + eurTekst_(a.boven) : '', a.onder ? 'below ' + eurTekst_(a.onder) : ''].filter(String).join(' and ') + '.');
   }
   regels.push('');
-  regels.push('Open het dashboard voor de details.');
+  regels.push('Open the dashboard for the details.');
 
   return {
-    onderwerp: 'Weekoverzicht Bitcoin: ' + (winst >= 0 ? eurTekst_(winst) + ' in de plus' : eurTekst_(-winst) + ' in de min'),
+    onderwerp: 'Bitcoin weekly summary: ' + (winst >= 0 ? eurTekst_(winst) + ' in profit' : eurTekst_(-winst) + ' at a loss'),
     body: regels.join('\n'),
   };
 }
 
 // ===========================================================================
-// Box 3-herinnering: op 1 januari één mail met de waarde op de peildatum.
-// De waarde zelf wordt al automatisch vastgelegd in 'Jaaroverzicht / Box 3'.
+// Year-start reminder: on 1 January one e-mail with the value on that date (useful for a tax return,
+// e.g. the Dutch Box 3). The value itself is already recorded automatically in 'Year Overview'.
 // ===========================================================================
 function stuurBox3Herinnering_(props, ss, nu) {
   const tz = 'Europe/Amsterdam';
   if (Utilities.formatDate(nu, tz, 'dd-MM') !== '01-01') return;
-  if (isStilUur_(nu)) return; // niet midden in de nieuwjaarsnacht
+  if (isStilUur_(nu)) return; // not in the middle of New Year's night
   const jaar = Utilities.formatDate(nu, tz, 'yyyy');
   if (props.getProperty('BOX3_MAIL_JAAR') === jaar) return;
   const tekst = maakBox3Tekst_(ss, nu);
@@ -1539,7 +1539,7 @@ function stuurBox3Herinnering_(props, ss, nu) {
 
 function maakBox3Tekst_(ss, nu) {
   const tz = 'Europe/Amsterdam';
-  const sh = ss.getSheetByName('Jaaroverzicht / Box 3');
+  const sh = ss.getSheetByName('Year Overview');
   if (!sh || sh.getLastRow() < 2) return null;
   const peil = Utilities.formatDate(nu, tz, 'dd-MM-yyyy');
   const n = sh.getLastRow() - 1;
@@ -1547,36 +1547,35 @@ function maakBox3Tekst_(ss, nu) {
   const i = disp.lastIndexOf(peil);
   if (i < 0) return null;
   const r = sh.getRange(i + 2, 1, 1, 9).getValues()[0];
-  // Peildatum | BTC-koers | Trezor | Bitvavo | Totaal | Waarde BTC | Opgenomen | Totale waarde | Toelichting
-  const btc = (x) => Number(x).toFixed(8).replace('.', ',');
+  // Date | BTC price | Hardware wallet | Exchange | Total | BTC value | Withdrawn | Total value | Note
+  const btc = (x) => Number(x).toFixed(8);
   const eurSaldo = Number(PropertiesService.getScriptProperties().getProperty('EUR_SALDO_BITVAVO')) || 0;
-  const jaarAangifte = Number(Utilities.formatDate(nu, tz, 'yyyy')) - 1;
   const body = [
-    'Vandaag is de peildatum voor de belasting (Box 3). De waarde van uw Bitcoin is automatisch vastgelegd:',
+    'Today is the start of a new year. The value of your Bitcoin on this date has been recorded automatically (useful for a tax return, e.g. the Dutch Box 3):',
     '',
-    'Peildatum: 1 januari ' + Utilities.formatDate(nu, tz, 'yyyy'),
-    'Prijs van 1 Bitcoin: ' + eurTekst_(r[1]),
-    'Aantal Bitcoin: ' + btc(r[4]) + ' (Trezor ' + btc(r[2]) + ', ' + beursNaam_() + ' ' + btc(r[3]) + ')',
-    'Waarde van de Bitcoin: ' + eurTekst_(r[5]),
-    eurSaldo > 0 ? "Daarnaast staan er " + eurTekst_(eurSaldo) + " aan euro's op " + beursNaam_() + "." : '',
+    'Date: 1 January ' + Utilities.formatDate(nu, tz, 'yyyy'),
+    'Price of 1 Bitcoin: ' + eurTekst_(r[1]),
+    'Amount of Bitcoin: ' + btc(r[4]) + ' (hardware wallet ' + btc(r[2]) + ', ' + exchangeName_() + ' ' + btc(r[3]) + ')',
+    'Value of the Bitcoin: ' + eurTekst_(r[5]),
+    eurSaldo > 0 ? 'In addition there are ' + eurTekst_(eurSaldo) + ' in euros on ' + exchangeName_() + '.' : '',
     '',
-    'Deze waarde is nodig voor de belastingaangifte over ' + (jaarAangifte + 1) + ' (die u in ' + (jaarAangifte + 2) + ' invult).',
-    'U vindt de bedragen ook in de sheet, tabblad "Jaaroverzicht / Box 3".',
+    'Check your local tax rules to see whether and how you need this value.',
+    'You can also find the amounts in the sheet, tab "Year Overview".',
   ].filter(x => x !== null).join('\n').replace(/\n\n\n/g, '\n\n');
-  return { onderwerp: 'Box 3: waarde van uw Bitcoin op 1 januari ' + Utilities.formatDate(nu, tz, 'yyyy'), body: body };
+  return { onderwerp: 'Value of your Bitcoin on 1 January ' + Utilities.formatDate(nu, tz, 'yyyy'), body: body };
 }
 
 // ===========================================================================
-// Tabblad "Dashboard": de sheet als reserve voor de website.
-// Toont dezelfde onderdelen als de website (zelfde gegevens via
-// bouwDashboardData_), plus een koersgrafiek sinds de start met de aankopen.
-// Wordt bij elke ophaalronde opnieuw geschreven; niet met de hand bewerken.
-// Live (elke paar seconden) kan een sheet niet: de prijs is die van de laatste ophaalronde.
+// "Dashboard" tab: the sheet as a backup for the website.
+// Shows the same parts as the website (same data via
+// bouwDashboardData_), plus a price chart since the start with the buys.
+// Rewritten on every fetch round; do not edit by hand.
+// A sheet cannot be live (every few seconds): the price is the one from the last fetch round.
 // ===========================================================================
 const DASH_TAB = 'Dashboard';
 const DASH_KLEUR = { kop: '#7c4a1e', kopTekst: '#ffffff', vak: '#fbf3ea', plus: '#15803d', min: '#be123c', grijs: '#6b7280', lijn: '#e5e7eb', plusVlak: '#f0fdf4', minVlak: '#fff1f2' };
 
-/** Menu BitCheck → Tabblad Dashboard bijwerken */
+/** Menu BitCheck → Update Dashboard tab */
 function werkDashboardBij() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const res = UrlFetchApp.fetch('https://api.bitvavo.com/v2/ticker/price?market=BTC-EUR', { muteHttpExceptions: true });
@@ -1584,40 +1583,40 @@ function werkDashboardBij() {
   schrijfDashboardTab_(ss, koers, true);
 }
 
-/** Menu BitCheck → Koersalarm instellen… (staat niet meer op de website) */
+/** Menu BitCheck → Set price alarm… */
 function koersAlarmInstellen() {
   const ui = SpreadsheetApp.getUi();
   const a = koersAlarm_();
-  const lees = (x) => { const n = Math.round(parseFloat(String(x || '').replace(/[€\s.]/g, '').replace(',', '.'))); return n > 0 && n < 100000000 ? n : null; };
+  const lees = (x) => { const n = Math.round(parseFloat(String(x || '').replace(/[€\s,]/g, ''))); return n > 0 && n < 100000000 ? n : null; };
   const vraag = (kant, huidig) => {
-    const r = ui.prompt('Koersalarm: ' + kant,
-      'U krijgt een e-mail als 1 Bitcoin ' + kant + ' dit bedrag komt (in euro, bijvoorbeeld 50000).\n' +
-      'Nu: ' + (huidig ? eurTekst_(huidig) : 'uit') + '. Laat leeg om het alarm uit te zetten.', ui.ButtonSet.OK_CANCEL);
+    const r = ui.prompt('Price alarm: ' + kant,
+      'You get an e-mail when 1 Bitcoin goes ' + kant + ' this amount (in euros, for example 50000).\n' +
+      'Now: ' + (huidig ? eurTekst_(huidig) : 'off') + '. Leave empty to switch the alarm off.', ui.ButtonSet.OK_CANCEL);
     if (r.getSelectedButton() !== ui.Button.OK) return undefined;
     return lees(r.getResponseText());
   };
-  const boven = vraag('boven', a.boven);
+  const boven = vraag('above', a.boven);
   if (boven === undefined) return;
-  const onder = vraag('onder', a.onder);
+  const onder = vraag('below', a.onder);
   if (onder === undefined) return;
   const nieuw = {};
   if (boven) nieuw.boven = boven;
   if (onder) nieuw.onder = onder;
   PropertiesService.getScriptProperties().setProperty('KOERS_ALARM', JSON.stringify(nieuw));
-  ui.alert('Koersalarm', 'Opgeslagen. Boven: ' + (boven ? eurTekst_(boven) : 'uit') + ' · Onder: ' + (onder ? eurTekst_(onder) : 'uit') +
-    '.\nHet alarm gaat één keer af.', ui.ButtonSet.OK);
+  ui.alert('Price alarm', 'Saved. Above: ' + (boven ? eurTekst_(boven) : 'off') + ' · Below: ' + (onder ? eurTekst_(onder) : 'off') +
+    '.\nThe alarm goes off once.', ui.ButtonSet.OK);
   werkDashboardBij();
 }
 
 function centTekst_(n) {
   const x = Number(n);
   const d = (Math.round(Math.abs(x) * 100) / 100).toFixed(2).split('.');
-  return (x < 0 ? '-' : '') + '€ ' + d[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + d[1];
+  return (x < 0 ? '-' : '') + '€ ' + d[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + d[1];
 }
-function btcTekst_(n) { return (Math.round(Number(n) * 1e8) / 1e8).toFixed(8).replace('.', ',') + ' BTC'; }
+function btcTekst_(n) { return (Math.round(Number(n) * 1e8) / 1e8).toFixed(8) + ' BTC'; }
 function datumNL_(t) { return Utilities.formatDate(t instanceof Date ? t : new Date(t), 'Europe/Amsterdam', 'd-M-yyyy'); }
 
-/** Zelfde berekening als uithaalStand() op de website. */
+/** Same calculation as uithaalStand() on the website. */
 function uithaalStandServer_(o, koers) {
   if (!(o.aantalBtc > 0) || !(o.inleg > 0) || !(koers > 0)) return null;
   const u = o.uithaal || {};
@@ -1644,147 +1643,147 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
   const nieuw = !sh;
   if (nieuw) sh = ss.insertSheet(DASH_TAB, 1);
 
-  // 24 uur geleden (zoals de website)
+  // 24 hours ago (like the website)
   let open24 = null;
   try {
     const t = UrlFetchApp.fetch('https://api.bitvavo.com/v2/ticker/24h?market=BTC-EUR', { muteHttpExceptions: true });
     if (t.getResponseCode() === 200) open24 = parseFloat(JSON.parse(t.getContentText()).open) || null;
-  } catch (e) { /* niet erg */ }
+  } catch (e) { /* not a problem */ }
 
   const rijen = [];   // [A, B, C]
-  const stijl = [];   // per rij: 'titel' | 'sub' | 'kop' | 'zin+' | 'zin-' | 'rij' | 'leeg' | 'tip'
+  const stijl = [];   // per row: 'titel' (title) | 'sub' | 'kop' (heading) | 'zin+' | 'zin-' (sentence) | 'rij' (row) | 'leeg' (empty) | 'tip'
   const add = (st, a, b, c) => { rijen.push([a == null ? '' : a, b == null ? '' : b, c == null ? '' : c]); stijl.push(st); };
 
   const winst = o.aantalBtc > 0 && koers > 0 && o.totaleWinstEur != null && o.liveKoers ? o.totaleWinstEur + o.aantalBtc * (koers - o.liveKoers) : o.totaleWinstEur;
   const waarde = o.inleg != null && winst != null ? o.inleg + winst : o.totaleWaarde;
 
   add('titel', 'BitCheck');
-  add('sub', 'Bijgewerkt ' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'd-M-yyyy HH:mm') + ' · wordt elke 5 à 10 minuten vanzelf ververst · zelfde cijfers als de website');
-  if (o.syncFout) add('tip', '⚠️ Het ophalen bij ' + beursNaam_() + ' lukte de laatste keer niet: ' + o.syncFout);
+  add('sub', 'Updated ' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'd-M-yyyy HH:mm') + ' · refreshes by itself every 5 to 10 minutes · same figures as the website');
+  if (o.syncFout) add('tip', '⚠️ Fetching from ' + exchangeName_() + ' did not work last time: ' + o.syncFout);
   add('leeg');
 
-  add('kop', 'Hoe staat het ervoor?');
-  if (winst != null && Math.round(winst) !== 0) add(winst > 0 ? 'zin+' : 'zin-', winst > 0 ? 'We staan ' + eurTekst_(winst) + ' in de plus' : 'We staan ' + eurTekst_(-winst) + ' in de min');
-  else add('zin+', winst != null ? 'We staan precies quitte' : 'Nog geen gegevens');
-  add('rij', 'Wat we erin hebben gestopt', centTekst_(o.inleg || 0));
-  add('rij', 'Wat het nu waard is', centTekst_(waarde || 0), 'Bitcoin + wat al is opgenomen');
-  if (winst != null && o.inleg) add(winst >= 0 ? 'rij+' : 'rij-', 'Verschil', (winst >= 0 ? '+' : '') + centTekst_(winst), pctTekst_(winst / o.inleg) + (winst >= 0 ? ' meer' : ' minder') + ' dan de inleg');
+  add('kop', 'How are we doing?');
+  if (winst != null && Math.round(winst) !== 0) add(winst > 0 ? 'zin+' : 'zin-', winst > 0 ? 'We are ' + eurTekst_(winst) + ' in profit' : 'We are ' + eurTekst_(-winst) + ' at a loss');
+  else add('zin+', winst != null ? 'We are exactly break-even' : 'No data yet');
+  add('rij', 'What we put in', centTekst_(o.inleg || 0));
+  add('rij', 'What it is worth now', centTekst_(waarde || 0), 'Bitcoin + what has already been withdrawn');
+  if (winst != null && o.inleg) add(winst >= 0 ? 'rij+' : 'rij-', 'Difference', (winst >= 0 ? '+' : '') + centTekst_(winst), pctTekst_(winst / o.inleg) + (winst >= 0 ? ' more' : ' less') + ' than the investment');
   add('leeg');
 
-  add('kop', 'Waar bestaat dit uit?');
+  add('kop', 'What is it made of?');
   if (o.trezorBtc != null && o.aantalBtc != null) {
     const bv = Math.max(0, o.aantalBtc - o.trezorBtc);
-    add('rij', 'Bitcoin op de Trezor (veilig)', centTekst_(o.trezorBtc * koers), btcTekst_(o.trezorBtc));
-    add('rij', 'Bitcoin op ' + beursNaam_(), centTekst_(bv * koers), btcTekst_(bv));
+    add('rij', 'Bitcoin on the hardware wallet (safe)', centTekst_(o.trezorBtc * koers), btcTekst_(o.trezorBtc));
+    add('rij', 'Bitcoin on ' + exchangeName_(), centTekst_(bv * koers), btcTekst_(bv));
   }
-  add('rij', 'Al opgenomen (bank + euro\'s op ' + beursNaam_() + ')', centTekst_(o.opgenomenBank || 0));
-  if (o.kosten && o.kosten.totaal) add('rij', 'Betaalde kosten aan ' + beursNaam_(), centTekst_(o.kosten.totaal), o.kosten.aantal + ' keer');
+  add('rij', 'Already withdrawn (bank + euros on ' + exchangeName_() + ')', centTekst_(o.opgenomenBank || 0));
+  if (o.kosten && o.kosten.totaal) add('rij', 'Fees paid to ' + exchangeName_(), centTekst_(o.kosten.totaal), o.kosten.aantal + ' times');
   add('leeg');
 
-  add('kop', 'De prijs van Bitcoin');
-  add('rij', '1 Bitcoin kost nu', centTekst_(koers), 'prijs van de laatste ophaalronde');
+  add('kop', 'The Bitcoin price');
+  add('rij', '1 Bitcoin now costs', centTekst_(koers), 'price from the last fetch round');
   if (open24) {
     const d = koers - open24;
-    add(d >= 0 ? 'rij+' : 'rij-', 'Afgelopen 24 uur', (d >= 0 ? '▲ ' : '▼ ') + pctTekst_(Math.abs(d / open24)), (d >= 0 ? 'gestegen' : 'gedaald') + ' met ' + eurTekst_(Math.abs(d)));
+    add(d >= 0 ? 'rij+' : 'rij-', 'Last 24 hours', (d >= 0 ? '▲ ' : '▼ ') + pctTekst_(Math.abs(d / open24)), (d >= 0 ? 'up' : 'down') + ' by ' + eurTekst_(Math.abs(d)));
   }
-  if (o.marktsignaal) add('lang', 'Marktsignaal (hulpmiddel, geen advies)', o.marktsignaal);
+  if (o.marktsignaal) add('lang', 'Market signal (a tool, not advice)', o.marktsignaal);
   add('leeg');
 
   const st = uithaalStandServer_(o, koers);
   const quitte = o.aantalBtc > 0 && o.inleg != null ? (o.inleg - (o.opgenomenBank || 0)) / o.aantalBtc : null;
   if (st && quitte) {
-    add('kop', 'Bij welke prijs…?');
+    add('kop', 'At what price…?');
     const grensRij = (titel, g) => {
       const ok = koers >= g;
-      add(ok ? 'rij+' : 'rij', titel, eurTekst_(g), ok ? '✓ Nu al bereikt' : 'Nog ' + eurTekst_(g - koers) + ' hoger (' + pctTekst_(g / koers - 1) + ')');
+      add(ok ? 'rij+' : 'rij', titel, eurTekst_(g), ok ? '✓ Already reached' : eurTekst_(g - koers) + ' higher to go (' + pctTekst_(g / koers - 1) + ')');
     };
-    grensRij('In de plus vanaf', quitte);
-    grensRij(eurTekst_(st.bedrag) + ' uithalen vanaf', st.grensKoers);
+    grensRij('In profit from', quitte);
+    grensRij('Take out ' + eurTekst_(st.bedrag) + ' from', st.grensKoers);
     add('leeg');
 
-    add('kop', 'Seintje bij ' + eurTekst_(st.bedrag) + ' winst (+ ' + eurTekst_(st.grens - st.bedrag) + ' marge)');
+    add('kop', 'Alert at ' + eurTekst_(st.bedrag) + ' profit (+ ' + eurTekst_(st.grens - st.bedrag) + ' margin)');
     if (st.fase === 'verkoop') {
       const bedrag = st.over >= st.bedrag ? st.bedrag : Math.max(0, Math.floor(st.over / 10) * 10);
-      add('zin+', '💶 Nu verkopen: haal ' + eurTekst_(bedrag) + ' uit');
-      add('tip', 'De prijs is van de hoogste stand (' + eurTekst_(st.piek) + ') aan het zakken. Verkoop bij ' + beursNaam_() + ' voor ' + eurTekst_(bedrag) + ' aan Bitcoin en maak de euro\'s over naar de bank.');
+      add('zin+', '💶 Sell now: take out ' + eurTekst_(bedrag));
+      add('tip', 'The price is dropping from the peak (' + eurTekst_(st.piek) + '). Sell ' + eurTekst_(bedrag) + ' worth of Bitcoin on ' + exchangeName_() + ' and transfer the euros to the bank.');
     } else if (st.fase === 'klaar') {
-      add('zin+', '✅ U kunt ' + eurTekst_(st.bedrag) + ' uithalen');
-      add('rij', 'Hoogste prijs', eurTekst_(st.piek));
-      add('rij', 'Seintje "nu verkopen" bij', eurTekst_(st.verkoopKoers), pctTekst_(st.daling) + ' onder de hoogste prijs');
-      add('tip', 'Tip: wacht nog even. Zolang de prijs stijgt, wordt het alleen maar meer. U mag ook nu al ' + eurTekst_(st.bedrag) + ' uithalen.');
+      add('zin+', '✅ You can take out ' + eurTekst_(st.bedrag));
+      add('rij', 'Highest price', eurTekst_(st.piek));
+      add('rij', '"Sell now" alert at', eurTekst_(st.verkoopKoers), pctTekst_(st.daling) + ' below the highest price');
+      add('tip', 'Tip: wait a little. As long as the price rises, it only gets more. You may also take out ' + eurTekst_(st.bedrag) + ' right now.');
     } else {
-      add('rij', 'Nu meer waard dan de inleg', st.over > 0 ? eurTekst_(st.over) : '€ 0', 'van ' + eurTekst_(st.grens));
-      add('rij', 'Nog te gaan', eurTekst_(Math.max(0, st.grens - st.over)), 'bij ± ' + eurTekst_(st.grensKoers) + ' per Bitcoin (dan mail)');
+      add('rij', 'Worth more than the investment now', st.over > 0 ? eurTekst_(st.over) : '€ 0', 'of ' + eurTekst_(st.grens));
+      add('rij', 'Still to go', eurTekst_(Math.max(0, st.grens - st.over)), 'at ± ' + eurTekst_(st.grensKoers) + ' per Bitcoin (then e-mail)');
     }
     add('leeg');
   }
 
-  add('kop', 'Zakgeld');
+  add('kop', 'Pocket money');
   const zak = (o.zakgeld || []).map(function (z) { return { d: z.datum, eur: Number(z.eur) || 0 }; });
   const jaar = Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'yyyy');
   const ditJaar = zak.filter(function (z) { return String(z.d).split(' ')[0].split('-')[2] === jaar; }).reduce(function (t, z) { return t + z.eur; }, 0);
-  add('rij', 'Dit jaar naar de bank (' + jaar + ')', centTekst_(ditJaar));
-  add('rij', 'Totaal naar de bank', centTekst_(zak.reduce(function (t, z) { return t + z.eur; }, 0)), 'sinds de start');
-  if (o.eurSaldoBitvavo > 0.005) add('tip', '💡 Er staat nog ' + centTekst_(o.eurSaldoBitvavo) + ' op de rekening bij ' + beursNaam_() + ' (verkocht, nog niet naar de bank).');
+  add('rij', 'To the bank this year (' + jaar + ')', centTekst_(ditJaar));
+  add('rij', 'Total to the bank', centTekst_(zak.reduce(function (t, z) { return t + z.eur; }, 0)), 'since the start');
+  if (o.eurSaldoBitvavo > 0.005) add('tip', '💡 There is still ' + centTekst_(o.eurSaldoBitvavo) + ' in your account on ' + exchangeName_() + ' (sold, not yet sent to the bank).');
   zak.slice().reverse().slice(0, 5).forEach(function (z) { add('rij', '   ' + String(z.d).split(' ')[0], '+' + centTekst_(z.eur)); });
   if (o.jaardoel > 0) {
-    add(ditJaar >= o.jaardoel ? 'rij+' : 'rij', 'Jaardoel ' + jaar, centTekst_(o.jaardoel),
-      ditJaar >= o.jaardoel ? '🎉 Doel gehaald!' : 'nog ' + centTekst_(o.jaardoel - ditJaar) + ' te gaan');
+    add(ditJaar >= o.jaardoel ? 'rij+' : 'rij', 'Goal for ' + jaar, centTekst_(o.jaardoel),
+      ditJaar >= o.jaardoel ? '🎉 Goal reached!' : centTekst_(o.jaardoel - ditJaar) + ' to go');
   }
   add('leeg');
 
-  add('kop', 'Verkochte Bitcoin');
+  add('kop', 'Bitcoin sold');
   const vk = (o.verkopen || []).slice().sort(function (a, b) { return String(b.datum).split(' ')[0].split('-').reverse().join('') < String(a.datum).split(' ')[0].split('-').reverse().join('') ? -1 : 1; });
-  if (!vk.length) add('rij', 'Nog niets verkocht.');
+  if (!vk.length) add('rij', 'Nothing sold yet.');
   else {
     const totNetto = vk.reduce(function (t, v) { return t + (v.netto || 0); }, 0);
-    add('rij', vk.length === 1 ? 'Eén keer verkocht' : vk.length + ' keer verkocht', '+' + centTekst_(totNetto), 'ontvangen na kosten');
+    add('rij', vk.length === 1 ? 'Sold once' : 'Sold ' + vk.length + ' times', '+' + centTekst_(totNetto), 'received after fees');
     vk.slice(0, 5).forEach(function (v) {
-      add('rij', '   ' + v.datum, '+' + centTekst_(v.netto), btcTekst_(v.btc) + (v.koers ? ' à ' + eurTekst_(v.koers) : ''));
+      add('rij', '   ' + v.datum, '+' + centTekst_(v.netto), btcTekst_(v.btc) + (v.koers ? ' at ' + eurTekst_(v.koers) : ''));
     });
   }
   add('leeg');
 
-  add('kop', 'Koersalarm');
+  add('kop', 'Price alarm');
   const a = o.koersAlarm || {};
-  add('rij', 'Mail als de prijs boven', a.boven ? eurTekst_(a.boven) : 'uit', a.boven ? 'nog ' + pctTekst_(Math.abs(a.boven / koers - 1)) + ' ' + (a.boven >= koers ? 'omhoog' : 'omlaag') : '');
-  add('rij', 'Mail als de prijs onder', a.onder ? eurTekst_(a.onder) : 'uit', a.onder ? 'nog ' + pctTekst_(Math.abs(a.onder / koers - 1)) + ' ' + (a.onder >= koers ? 'omhoog' : 'omlaag') : '');
-  add('tip', 'Instellen: menu BitCheck → Koersalarm instellen…. Het alarm gaat één keer af.');
+  add('rij', 'E-mail when the price is above', a.boven ? eurTekst_(a.boven) : 'off', a.boven ? pctTekst_(Math.abs(a.boven / koers - 1)) + ' ' + (a.boven >= koers ? 'up' : 'down') + ' to go' : '');
+  add('rij', 'E-mail when the price is below', a.onder ? eurTekst_(a.onder) : 'off', a.onder ? pctTekst_(Math.abs(a.onder / koers - 1)) + ' ' + (a.onder >= koers ? 'up' : 'down') + ' to go' : '');
+  add('tip', 'Set it: menu BitCheck → Set price alarm…. The alarm goes off once.');
   add('leeg');
 
-  add('kop', '🛡️ Veilig blijven');
-  add('tip', 'Uw beurs, de bank of "de politie" belt, mailt of appt nooit om uw wachtwoord, codes of de woorden van de Trezor (de herstelzin) te vragen. Ook nooit om Bitcoin "veilig" over te zetten.');
-  add('tip', 'Krijgt u zo’n vraag: ophangen of niet reageren, en eerst iemand bellen die u vertrouwt.');
+  add('kop', '🛡️ Stay safe');
+  add('tip', 'Your exchange, the bank or "the police" never call, e-mail or text to ask for your password, codes or the words of your hardware wallet (the recovery phrase). Nor to move Bitcoin somewhere "safe".');
+  add('tip', 'Get a question like that? Hang up or do not reply, and first call someone you trust.');
   add('leeg');
-  add('kop', 'Verbonden apparaten');
+  add('kop', 'Connected devices');
   const app = data.apparaten || [];
-  if (!app.length) add('rij', 'Nog geen apparaat gezien', '', 'telt vanaf het moment dat een apparaat het dashboard opent');
-  app.forEach(x => add('rij', (x.naam || 'Onbekend apparaat') + (x.hoofd ? ' (hoofdapparaat)' : ''),
-    x.wacht ? 'wacht op koppelen' : 'laatst open', x.wacht ? '' : Utilities.formatDate(new Date(x.laatst), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm')));
-  add('tip', 'Een apparaat afsluiten: op het hoofdapparaat bij ⚙️ → Afsluiten. Alles in één keer afsluiten: menu BitCheck → Nieuwe toegangscode (daarna alle apparaten opnieuw koppelen).');
+  if (!app.length) add('rij', 'No device seen yet', '', 'counts from the moment a device opens the dashboard');
+  app.forEach(x => add('rij', (x.naam || 'Unknown device') + (x.hoofd ? ' (main device)' : ''),
+    x.wacht ? 'waiting to be linked' : 'last opened', x.wacht ? '' : Utilities.formatDate(new Date(x.laatst), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm')));
+  add('tip', 'Disconnect a device: on the main device under ⚙️ → Disconnect. Disconnect everything at once: menu BitCheck → Create new access code (then link all devices again).');
   add('leeg');
-  add('kop', 'E-mails die vanzelf komen');
-  const overdag = STIL_TOT + ':00–' + STIL_VAN + ':00', nacht = '’s nachts bewaard tot ' + STIL_TOT + ':00';
-  add('rij', 'Seintje ' + eurTekst_(uithaalInstelling_().bedrag) + ' / "nu verkopen"', 'direct', 'ook ’s nachts');
-  add('rij', 'Grote koersbeweging (' + Math.round(BEWEGING_PCT * 100) + '% in een uur)', overdag, nacht);
-  add('rij', 'Koersalarm, verkoop, storing', overdag, nacht);
-  add('rij', 'Weekoverzicht', 'zondag', 'na 10:00');
-  add('rij', 'Box 3 (belasting)', '1 januari', 'na ' + STIL_TOT + ':00');
-  add('rij', 'Klopt het Trezor-saldo nog?', '2 januari', 'na ' + STIL_TOT + ':00');
-  add('rij', 'Reservekopie van deze sheet', 'zondag', 'bijlage bij het weekoverzicht');
+  add('kop', 'E-mails that come by themselves');
+  const overdag = STIL_TOT + ':00–' + STIL_VAN + ':00', nacht = 'at night kept until ' + STIL_TOT + ':00';
+  add('rij', 'Alert ' + eurTekst_(uithaalInstelling_().bedrag) + ' / "sell now"', 'right away', 'also at night');
+  add('rij', 'Big price move (' + Math.round(BEWEGING_PCT * 100) + '% in an hour)', overdag, nacht);
+  add('rij', 'Price alarm, sale, outage', overdag, nacht);
+  add('rij', 'Weekly summary', 'Sunday', 'after 10:00');
+  add('rij', 'Year-start value', '1 January', 'after ' + STIL_TOT + ':00');
+  add('rij', 'Is the hardware-wallet balance still right?', '2 January', 'after ' + STIL_TOT + ':00');
+  add('rij', 'Backup of this sheet', 'Sunday', 'attached to the weekly summary');
   if (data.box3 && data.box3.length) {
     const b = data.box3[data.box3.length - 1];
     add('leeg');
-    add('kop', 'Voor de belastingaangifte (Box 3)');
-    add('rij', 'Waarde op ' + b.peildatum, centTekst_(b.totaleWaarde || b.waardeBtc || 0), 'zie tabblad Jaaroverzicht / Box 3');
+    add('kop', 'Year-start value (for a tax return)');
+    add('rij', 'Value on ' + b.peildatum, centTekst_(b.totaleWaarde || b.waardeBtc || 0), 'see tab Year Overview');
   }
 
-  // ---- schrijven ----
+  // ---- write ----
   const n = rijen.length;
   const oud = Math.max(sh.getMaxRows(), n);
   sh.getRange(1, 1, oud, 3).clear();
   sh.getRange(1, 1, oud, 3).breakApart();
-  sh.getRange(1, 1, oud, 3).setNumberFormat('@'); // als tekst laten staan (Sheets maakt anders van '€ 0' een getal)
+  sh.getRange(1, 1, oud, 3).setNumberFormat('@'); // keep as text (otherwise Sheets turns '€ 0' into a number)
   sh.getRange(1, 1, n, 3).setValues(rijen)
     .setFontFamily('Roboto').setFontSize(12).setVerticalAlignment('middle').setFontColor('#111827');
   sh.getRange(1, 2, n, 1).setHorizontalAlignment('right').setFontWeight('bold');
@@ -1812,13 +1811,13 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
     sh.setHiddenGridlines(true);
   }
 
-  try { schrijfDashboardGrafiek_(sh, data, koers, forceerGrafiek); } catch (e) { Logger.log('Dashboard-grafiek mislukt: ' + e); }
+  try { schrijfDashboardGrafiek_(sh, data, koers, forceerGrafiek); } catch (e) { Logger.log('Dashboard chart failed: ' + e); }
 }
 
 /**
- * Koersgrafiek sinds de start, rechts naast het overzicht. Gegevens in de verborgen kolommen H:K
- * (Datum | Prijs | Gekocht | Verkocht). De dagprijzen worden hooguit eens per uur opgehaald;
- * het laatste punt krijgt bij elke ronde de prijs van nu.
+ * Price chart since the start, to the right of the summary. Data in the hidden columns H:K
+ * (Date | Price | Bought | Sold). The daily prices are fetched at most once an hour;
+ * the last point gets the current price on every round.
  */
 function schrijfDashboardGrafiek_(sh, data, koers, forceer) {
   const props = PropertiesService.getScriptProperties();
@@ -1834,18 +1833,18 @@ function schrijfDashboardGrafiek_(sh, data, koers, forceer) {
     const candles = JSON.parse(res.getContentText()).map(function (c) { return [Number(c[0]), parseFloat(c[4])]; }).sort(function (x, y) { return x[0] - y[0]; });
     if (!candles.length) return;
 
-    // Aankopen en verkopen uit tabblad Transacties (ook via de eenvoudige koop/verkoopknop)
+    // Buys and sells from the Transactions tab (also through the simple buy/sell button)
     const dag = function (t) { return Utilities.formatDate(new Date(t), 'Europe/Amsterdam', 'yyyy-MM-dd'); };
     const gekocht = {}, verkocht = {};
-    const tr = sh.getParent().getSheetByName('Transacties');
+    const tr = sh.getParent().getSheetByName('Transactions');
     if (tr && tr.getLastRow() > 1) {
       tr.getRange(2, 1, tr.getLastRow() - 1, 4).getValues().forEach(function (r) {
         if (!(r[0] instanceof Date) || !(Number(r[3]) > 0)) return;
-        if (String(r[1]) === 'Aankoop') gekocht[dag(r[0])] = Number(r[3]);
-        if (String(r[1]) === 'Verkoop') verkocht[dag(r[0])] = Number(r[3]);
+        if (String(r[1]) === 'Buy') gekocht[dag(r[0])] = Number(r[3]);
+        if (String(r[1]) === 'Sell') verkocht[dag(r[0])] = Number(r[3]);
       });
     }
-    // De start zelf (eerste aankoop staat vaak niet in Transacties): prijs van die dag
+    // The start itself (the first buy is often not in Transactions): price of that day
     const startDag = dag(start);
     const heeftStart = Object.keys(gekocht).some(function (k) { return Math.abs(new Date(k) - new Date(startDag)) <= 86400000; });
 
@@ -1858,7 +1857,7 @@ function schrijfDashboardGrafiek_(sh, data, koers, forceer) {
     props.setProperty('DASH_GRAFIEK_TIJD', String(Date.now()));
   }
 
-  const kopRij = [['Datum', 'Prijs', 'Gekocht', 'Verkocht']];
+  const kopRij = [['Date', 'Price', 'Bought', 'Sold']];
   if (rijen) {
     sh.getRange('H:K').clearContent();
     sh.getRange(1, 8, 1, 4).setValues(kopRij);
@@ -1868,22 +1867,22 @@ function schrijfDashboardGrafiek_(sh, data, koers, forceer) {
   }
   const laatste = sh.getRange('H:H').getValues().filter(function (r) { return r[0] !== ''; }).length;
   if (laatste < 2) return;
-  if (koers > 0) sh.getRange(laatste, 9).setValue(koers); // laatste punt = prijs van nu
+  if (koers > 0) sh.getRange(laatste, 9).setValue(koers); // last point = current price
 
   const bereik = sh.getRange(1, 8, laatste, 4);
   const grafieken = sh.getCharts();
-  const titel = 'De prijs sinds de start (' + datumNL_(start) + ') · blauwe stip = gekocht, oranje = verkocht';
-  if (grafieken.length && !rijen) return; // alleen het laatste punt is veranderd
+  const titel = 'The price since the start (' + datumNL_(start) + ') · blue dot = bought, orange = sold';
+  if (grafieken.length && !rijen) return; // only the last point changed
   grafieken.forEach(function (g) { sh.removeChart(g); });
   const prijzen = sh.getRange(2, 9, laatste - 1, 3).getValues().reduce(function (t, r) { return t.concat(r); }, []).filter(function (x) { return typeof x === 'number' && x > 0; });
   const lo = Math.min.apply(null, prijzen), hi = Math.max.apply(null, prijzen);
-  const stap = Math.pow(10, Math.floor(Math.log10(Math.max(hi - lo, 1000)))); // ronde grenzen, niet vanaf € 0
+  const stap = Math.pow(10, Math.floor(Math.log10(Math.max(hi - lo, 1000)))); // round limits, not from € 0
   const eerste = Number(sh.getRange(2, 9).getValue());
-  const lijnKleur = koers > 0 && eerste > 0 && koers < eerste ? '#be123c' : '#15803d'; // rood als de prijs lager is dan bij de start
+  const lijnKleur = koers > 0 && eerste > 0 && koers < eerste ? '#be123c' : '#15803d'; // red when the price is lower than at the start
   const grafiek = sh.newChart()
     .asLineChart()
     .addRange(bereik)
-    .setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH) // gegevens staan in verborgen kolommen
+    .setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH) // data is in hidden columns
     .setNumHeaders(1)
     .setPosition(1, 5, 10, 10)
     .setOption('title', titel)

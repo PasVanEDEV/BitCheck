@@ -1,8 +1,8 @@
 {
   "name": "BitCheck",
   "short_name": "BitCheck",
-  "description": "Persoonlijk Bitcoin portfolio dashboard",
-  "lang": "nl",
+  "description": "Personal Bitcoin portfolio dashboard",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

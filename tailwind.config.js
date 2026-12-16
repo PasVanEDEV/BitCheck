@@ -1,7 +1,7 @@
-// Tailwind-thema voor tw.css (bouwen: npm run css). Kleuren komen uit CSS-variabelen (zie <style> in
-// index.html), zodat de donkere modus alleen de variabelen hoeft om te zetten. "ink" loopt van tekst (950)
-// naar lichte vlakken (900/800). "white" is de kaartkleur: in de donkere modus wordt dat donker.
-// Klassen worden gezocht in index.html en app.js: schrijf ze daar altijd voluit (niet `text-${kleur}`).
+// Tailwind theme for tw.css (build: npm run css). Colours come from CSS variables (see <style> in
+// index.html), so dark mode only has to switch the variables. "ink" runs from text (950)
+// to light surfaces (900/800). "white" is the card colour: in dark mode it becomes dark.
+// Classes are searched in index.html and app.js: always write them in full there (not `text-${colour}`).
 const v = (n) => `rgb(var(--${n}) / <alpha-value>)`;
 module.exports = {
   content: ['./index.html', './app.js'],

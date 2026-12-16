@@ -1,6 +1,6 @@
-// Controleert wanneer het script de zakgeld-mails stuurt (controleerUithaalSeintje_ in Code.gs):
-// mail 1 "u kunt nu uithalen", mail 2 "nu verkopen", en geen mail na een eigen verkoop.
-// Draai met: node --test tests/*.test.mjs
+// Checks when the script sends the pocket-money e-mails (controleerUithaalSeintje_ in Code.gs):
+// mail 1 "you can take out now", mail 2 "sell now", and no e-mail after a sale of your own.
+// Run with: node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,17 +10,17 @@ const codeGs = fs.readFileSync(new URL('../apps-script/Code.gs', import.meta.url
 
 function pakFunctie(bron, naam) {
   const start = bron.indexOf('function ' + naam + '(');
-  assert.ok(start >= 0, 'functie ' + naam + ' niet gevonden');
+  assert.ok(start >= 0, 'function ' + naam + ' not found');
   let diepte = 0;
   for (let i = bron.indexOf('{', start); i < bron.length; i++) {
     if (bron[i] === '{') diepte++;
     else if (bron[i] === '}' && --diepte === 0) return bron.slice(start, i + 1);
   }
-  throw new Error('einde van ' + naam + ' niet gevonden');
+  throw new Error('end of ' + naam + ' not found');
 }
 const constante = (naam) => {
   const m = codeGs.match(new RegExp('const ' + naam + ' = ([0-9.]+);'));
-  assert.ok(m, 'constante ' + naam + ' niet gevonden');
+  assert.ok(m, 'constant ' + naam + ' not found');
   return m[1];
 };
 
@@ -29,7 +29,7 @@ vm.runInContext(
   ['UITHAAL_DALING_PCT', 'UITHAAL_RESET_PCT', 'UITHAAL_MARGE_PCT', 'UITHAAL_MARGE_MIN'].map((n) => `const ${n} = ${constante(n)};`).join('\n') + `
   function eurTekst_(v) { return '€ ' + Math.round(v); }
   function stuurMail_(onderwerp) { mails.push(onderwerp); }
-  function beursNaam_() { return 'Bitvavo'; }
+  function exchangeName_() { return 'Bitvavo'; }
   function uithaalInstelling_() {
     const m = uithaalMarge_(BEDRAG);
     return { bedrag: BEDRAG, marge: m, grens: BEDRAG + m, reset: BEDRAG * UITHAAL_RESET_PCT };
@@ -56,16 +56,16 @@ function loop(bedrag, stappen) {
   for (const [koers, btc] of stappen) ctx.controleerUithaalSeintje_(props, sheet, koers, btc ?? BTC);
   return { mails: [...ctx.mails], fase: mem.UITHAAL_FASE };
 }
-const soort = (onderwerp) => (/uithalen/.test(onderwerp) ? 'mail1' : /VERKOOP NU/.test(onderwerp) ? 'mail2' : /geen zakgeld/.test(onderwerp) ? 'geen' : onderwerp);
+const soort = (onderwerp) => (/take out/.test(onderwerp) ? 'mail1' : /SELL NOW/.test(onderwerp) ? 'mail2' : /no pocket money/.test(onderwerp) ? 'none' : onderwerp);
 
-test('normaal: mail 1 bij bedrag + marge, mail 2 bij 3% onder de top', () => {
-  const g = koersBij(550); // bedrag 500 + marge 50
+test('normal: mail 1 at amount + margin, mail 2 at 3% below the peak', () => {
+  const g = koersBij(550); // amount 500 + margin 50
   const top = g + 1200;
   const r = loop(500, [[g - 50], [g + 10], [top], [top * 0.985], [top * 0.969], [top * 0.96]]);
   assert.deepEqual(r.mails.map(soort), ['mail1', 'mail2']);
 });
 
-test('elk bedrag: eerst geen mail onder de grens, daarna beide mails', () => {
+test('every amount: first no e-mail below the threshold, then both e-mails', () => {
   for (const bedrag of [100, 200, 300, 500, 1000]) {
     const marge = Math.max(20, Math.round(bedrag * 0.1));
     const g = koersBij(bedrag + marge);
@@ -75,20 +75,20 @@ test('elk bedrag: eerst geen mail onder de grens, daarna beide mails', () => {
   }
 });
 
-test('snelle daling: mail 2 komt toch, ook als de winst in één minuut onder de resetgrens zakt', () => {
+test('fast drop: mail 2 still comes, even if the profit falls below the reset threshold within one minute', () => {
   const g = koersBij(220);
   const r = loop(200, [[g + 10], [g + 1200], [koersBij(110)]]);
   assert.deepEqual(r.mails.map(soort), ['mail1', 'mail2']);
   assert.equal(r.fase, 'wacht');
 });
 
-test('crash onder de inleg: korte mail "nu geen zakgeld"', () => {
+test('crash below the investment: short e-mail "no pocket money right now"', () => {
   const g = koersBij(220);
   const r = loop(200, [[g + 10], [g + 1200], [koersBij(-500)]]);
-  assert.deepEqual(r.mails.map(soort), ['mail1', 'geen']);
+  assert.deepEqual(r.mails.map(soort), ['mail1', 'none']);
 });
 
-test('zelf verkocht na mail 1: geen mail 2, seintje begint opnieuw', () => {
+test('sold yourself after mail 1: no mail 2, the alert starts again', () => {
   const g = koersBij(220);
   const naVerkoop = BTC - 200 / (g + 10);
   const r = loop(200, [[g + 10], [g + 10, naVerkoop], [g - 400, naVerkoop], [g + 300, naVerkoop]]);
@@ -96,16 +96,16 @@ test('zelf verkocht na mail 1: geen mail 2, seintje begint opnieuw', () => {
   assert.equal(r.fase, 'wacht');
 });
 
-test('zelf verkocht na mail 2 met nog veel winst over: niet blijven hangen op "nu verkopen"', () => {
+test('sold yourself after mail 2 with lots of profit left: do not get stuck on "sell now"', () => {
   const g = koersBij(220);
-  const top = koersBij(2000); // 3% onder de top is nog ruim € 1.300 winst
+  const top = koersBij(2000); // 3% below the peak is still well over € 1,300 profit
   const naVerkoop = BTC - 200 / (top * 0.969);
   const r = loop(200, [[g + 10], [top], [top * 0.969], [top * 0.969, naVerkoop]]);
   assert.deepEqual(r.mails.map(soort), ['mail1', 'mail2']);
-  assert.equal(r.fase, 'wacht'); // nieuwe ronde: bij de volgende minuut kan mail 1 opnieuw komen
+  assert.equal(r.fase, 'wacht'); // new round: mail 1 can come again in the next minute
 });
 
-test('zelf verkocht na mail 2, weinig winst over: terug naar wacht zonder nieuwe mail', () => {
+test('sold yourself after mail 2, little profit left: back to waiting without a new e-mail', () => {
   const g = koersBij(220);
   const top = koersBij(700);
   const naVerkoop = BTC - 200 / (top * 0.969);
@@ -114,7 +114,7 @@ test('zelf verkocht na mail 2, weinig winst over: terug naar wacht zonder nieuwe
   assert.equal(r.fase, 'wacht');
 });
 
-test('geen stroom mails als de prijs rond de grens schommelt', () => {
+test('no stream of e-mails when the price hovers around the threshold', () => {
   const g = koersBij(220);
   const r = loop(200, [[g + 10], [g - 5], [g + 20], [g - 5], [g + 3], [g - 5]]);
   assert.ok(r.mails.length <= 2, 'te veel mails: ' + r.mails.length);

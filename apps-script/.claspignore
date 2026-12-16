@@ -1,7 +1,7 @@
 **/**
 !Code.gs
-!nachtladder.gs
-!installatie.gs
-!aanbieders.gs
-!aanbieder-*.gs
+!night-ladder.gs
+!setup.gs
+!exchanges.gs
+!exchange-*.gs
 !appsscript.json

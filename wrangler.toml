@@ -1,8 +1,8 @@
-# Cloudflare Pages-configuratie (alleen nodig voor de koppelcode-functie)
+# Cloudflare Pages configuration (only needed for the link-code function)
 name = "btc-dashboard"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-01"
 
 [[kv_namespaces]]
 binding = "KOPPEL"
-id = "<uw-KV-namespace-id>" # npx wrangler kv namespace create KOPPEL
+id = "<your-KV-namespace-id>" # npx wrangler kv namespace create KOPPEL

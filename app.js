@@ -1,16 +1,16 @@
 /* Bitcoin Portfolio Dashboard — app.js
- * Vanilla JS + Chart.js. Geen secrets in de code: URL en token staan in localStorage.
+ * Vanilla JS + Chart.js. No secrets in the code: URL and token are in localStorage.
  */
 (() => {
   'use strict';
 
   // ---------------------------------------------------------------------------
-  // Config & opslag
+  // Config & storage
   // ---------------------------------------------------------------------------
   const LS_URL = 'btcdash.apiUrl';
   const LS_TOKEN = 'btcdash.apiToken';
   const LS_RANGE = 'btcdash.range';
-  const REFRESH_MS = 60 * 1000; // elke minuut de stand uit het script ophalen (de koers loopt live via de WebSocket)
+  const REFRESH_MS = 60 * 1000; // fetch the state from the script every minute (the price runs live through the WebSocket)
   const FETCH_TIMEOUT_MS = 20000;
 
   const store = {
@@ -21,8 +21,8 @@
 
   const getConfig = () => ({ url: store.get(LS_URL), token: store.get(LS_TOKEN) });
 
-  // Verbonden apparaten: elk apparaat een eigen willekeurig nummer (geen persoonsgegevens) plus een
-  // omschrijving zoals "iPhone · Safari". Gaat bij elke aanroep mee; het script telt en toont ze.
+  // Connected devices: each device its own random ID (no personal data) plus a
+  // description such as "iPhone · Safari". Sent with every call; the script counts and shows them.
   const LS_APPARAAT = 'btcdash.apparaat';
   let apparaatIdCache = '';
   function apparaatId() {
@@ -42,21 +42,21 @@
     const touch = navigator.maxTouchPoints > 1;
     const soort = /iPhone/.test(ua) ? 'iPhone'
       : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPad'
-      : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android-telefoon' : 'Android-tablet')
-      : /Windows/.test(ua) ? 'Windows-computer'
+      : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet')
+      : /Windows/.test(ua) ? 'Windows computer'
       : /Macintosh|Mac OS X/.test(ua) ? 'Mac'
-      : /CrOS|Linux/.test(ua) ? 'Computer' : 'Apparaat';
+      : /CrOS|Linux/.test(ua) ? 'Computer' : 'Device';
     const app = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
     const browser = app ? 'app' : /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
       : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
     return [soort, browser].filter(Boolean).join(' · ');
   }
   const hasConfig = () => { const c = getConfig(); return !!(c.url && c.token); };
-  // Hoofdapparaat (hoofdsleutel) of meekijken (eigen sleutel). Oud script zonder rol: hoofd.
+  // Main device (master key) or viewing (own key). Old script without a role: main.
   const isHoofd = () => !state.data || state.data.rol !== 'kijk';
 
-  // Opruimen van de vroegere pincode. Was die versleuteld (v2), dan staat de toegangscode
-  // niet meer op dit apparaat en moet het opnieuw gekoppeld worden.
+  // Clean up the former PIN code. If it was encrypted (v2), the access code is no longer
+  // on this device and it has to be linked again.
   function ruimPincodeOp() {
     const oud = store.get('btcdash.pin');
     let versleuteld = false;
@@ -82,10 +82,11 @@
   const $ = (id) => document.getElementById(id);
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-  const fmtEur = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtEur0 = new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-  const fmtPct = new Intl.NumberFormat('nl-NL', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtBtc = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 8, maximumFractionDigits: 8 });
+  const LOCALE = 'en-IE'; // English with euro formatting (€1,234.56) and day-month dates
+  const fmtEur = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtEur0 = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+  const fmtPct = new Intl.NumberFormat(LOCALE, { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtBtc = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 8, maximumFractionDigits: 8 });
 
   const eur = (v) => (isNum(v) ? fmtEur.format(v) : '—');
   const eur0 = (v) => (isNum(v) ? fmtEur0.format(v) : '—');
@@ -95,14 +96,14 @@
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  /** Parse "dd-mm-yyyy" of "dd-mm-yyyy hh:mm" naar Date. */
+  /** Parse "dd-mm-yyyy" or "dd-mm-yyyy hh:mm" into a Date. */
   function parseNL(s) {
     const m = /^(\d{1,2})-(\d{1,2})-(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(s || '').trim());
     if (!m) return null;
     return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
   }
   const pad = (n) => String(n).padStart(2, '0');
-  const shortDate = (d) => d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  const shortDate = (d) => d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 
   function setText(id, text, colorClass) {
     const el = $(id);
@@ -114,7 +115,7 @@
   const tone = (v) => (!isNum(v) || v === 0 ? 'text-ink-300' : v > 0 ? 'text-up' : 'text-down');
 
   // ---------------------------------------------------------------------------
-  // URL-parameters → localStorage, daarna strippen uit de adresbalk
+  // URL parameters → localStorage, then strip them from the address bar
   // ---------------------------------------------------------------------------
   function consumeUrlParams() {
     const url = new URL(window.location.href);
@@ -125,14 +126,14 @@
         const huidig = getConfig();
         const zelfde = huidig.url === api.trim() && huidig.token === token.trim();
         if (hasConfig() && !zelfde) {
-          // Nooit een gekoppeld apparaat via een link overschrijven: zo'n link kan van iemand anders komen
-          // (dan zou de eigen sleutel weg zijn en toont de site de cijfers van die ander).
-          setTimeout(() => showError('Deze link is niet gebruikt: dit apparaat is al gekoppeld. Komt de link van uzelf (bijvoorbeeld na een nieuwe toegangscode)? Tik dan eerst bij ⚙️ op "Gegevens wissen" en open de link daarna opnieuw. Gebruik nooit een link van iemand anders.'), 0);
+          // Never overwrite a linked device through a link: such a link may come from someone else
+          // (then your own key would be gone and the site would show that other person's figures).
+          setTimeout(() => showError('This link was not used: this device is already linked. Is the link your own (for example after a new access code)? Then first tap ⚙️ → "Clear data" and open the link again. Never use a link from someone else.'), 0);
         } else if (isValidApiUrl(api)) {
           store.set(LS_URL, api.trim());
           store.set(LS_TOKEN, token.trim());
         } else {
-          setTimeout(() => showError('De api-parameter in de link is geen geldig Google Apps Script-adres (https://script.google.com/…).'), 0);
+          setTimeout(() => showError('The api parameter in the link is not a valid Google Apps Script address (https://script.google.com/…).'), 0);
         }
       }
       url.searchParams.delete('api');
@@ -148,7 +149,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Data ophalen
+  // Fetching data
   // ---------------------------------------------------------------------------
   async function fetchData(url, token, extra = {}, { ruw = false } = {}) {
     const u = new URL(url);
@@ -160,34 +161,34 @@
     const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
     let res;
     try {
-      // Geen custom headers: zo blijft het een "simple request" (geen CORS-preflight), wat Apps Script vereist.
+      // No custom headers: this keeps it a "simple request" (no CORS preflight), which Apps Script requires.
       res = await fetch(u.toString(), { method: 'GET', redirect: 'follow', cache: 'no-store', signal: ctrl.signal, referrerPolicy: 'no-referrer' });
     } catch (e) {
       const netwerk = (m) => Object.assign(new Error(m), { netwerk: true });
-      if (e.name === 'AbortError') throw netwerk('Time-out: de API reageerde niet binnen 20 seconden.');
-      throw netwerk('Kan de API niet bereiken. Controleer de URL en of de web-app is gedeployed voor "Iedereen".');
+      if (e.name === 'AbortError') throw netwerk('Time-out: the API did not respond within 20 seconds.');
+      throw netwerk('Cannot reach the API. Check the URL and whether the web app is deployed for "Anyone".');
     } finally {
       clearTimeout(t);
     }
-    if (!res.ok) throw new Error(`API gaf HTTP ${res.status} terug.`);
+    if (!res.ok) throw new Error(`API returned HTTP ${res.status}.`);
     const text = await res.text();
     let json;
     try { json = JSON.parse(text); } catch {
       throw new Error(/<html/i.test(text)
-        ? 'De API gaf een HTML-pagina terug (vaak: inlogpagina). Zet "Wie heeft toegang" op "Iedereen".'
-        : 'Ongeldig JSON-antwoord van de API.');
+        ? 'The API returned an HTML page (often: a sign-in page). Set "Who has access" to "Anyone".'
+        : 'Invalid JSON answer from the API.');
     }
-    if (json && json.error === 'Ongeldige token.') {
-      throw new Error('Geen toegang: de toegangscode klopt niet, of dit apparaat is afgesloten. Tik bij ⚙️ op "Gegevens wissen" en koppel opnieuw met een code van de hoofdgebruiker.');
+    if (json && json.error === 'Invalid token.') {
+      throw new Error('No access: the access code is wrong, or this device has been disconnected. Tap ⚙️ → "Clear data" and link again with a code from the main user.');
     }
-    if (json && json.error) throw new Error(`API-fout: ${json.error}`);
+    if (json && json.error) throw new Error(`API error: ${json.error}`);
     if (!ruw) validate(json);
     return json;
   }
 
   function validate(d) {
     if (!d || typeof d !== 'object' || !d.overzicht || typeof d.overzicht !== 'object') {
-      throw new Error('Onverwacht antwoord: "overzicht" ontbreekt. Klopt de token?');
+      throw new Error('Unexpected answer: "overzicht" is missing. Is the token right?');
     }
     d.openOrders = Array.isArray(d.openOrders) ? d.openOrders : [];
     d.afgehandeldeOrders = Array.isArray(d.afgehandeldeOrders) ? d.afgehandeldeOrders : [];
@@ -205,7 +206,7 @@
     try {
       const { url, token } = getConfig();
       const data = await fetchData(url, token);
-      // Intussen een instelling bewaard? Dan is dit antwoord ouder dan wat er al staat.
+      // Saved a setting in the meantime? Then this answer is older than what is already shown.
       if ((state.bewaardOp || 0) !== bewaardVoorStart) return;
       bewaarStand(data);
       state.standVan = null;
@@ -213,9 +214,9 @@
       render(data);
       if (modal.open) renderApparaten();
       startLive();
-      setSync('ok', data.overzicht.laatstGesynchroniseerd ? `Bijgewerkt: ${data.overzicht.laatstGesynchroniseerd}` : 'Bijgewerkt');
+      setSync('ok', data.overzicht.laatstGesynchroniseerd ? `Updated: ${data.overzicht.laatstGesynchroniseerd}` : 'Updated');
     } catch (e) {
-      // Intussen gewist of een nieuwe sleutel bewaard? Dan hoort deze fout bij de oude sleutel: niet tonen.
+      // Cleared or saved a new key in the meantime? Then this error belongs to the old key: do not show it.
       if ((state.bewaardOp || 0) !== bewaardVoorStart) return;
       if (!state.data) {
         const s = leesStand();
@@ -224,28 +225,28 @@
       if ((e.netwerk || navigator.onLine === false) && state.data) {
         hideError();
         toonOffline();
-        setSync('error', navigator.onLine === false ? 'Geen internet: laatst bekende stand' : 'Laatst bekende stand');
+        setSync('error', navigator.onLine === false ? 'No internet: last known state' : 'Last known state');
       } else {
         showError(e.message);
-        setSync('error', state.data ? 'Kon niet bijwerken, cijfers zijn mogelijk oud' : 'Geen verbinding');
+        setSync('error', state.data ? 'Could not update, figures may be out of date' : 'No connection');
       }
     } finally {
       state.loading = false;
       setRefreshing(false);
-      // Een ophaalronde die tijdens deze ronde werd gevraagd (bijv. na een nieuwe sleutel), is overgeslagen: nu alsnog.
+      // A fetch round requested during this round (e.g. after a new key) was skipped: do it now.
       if ((state.bewaardOp || 0) !== bewaardVoorStart && hasConfig()) load({ silent: true });
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Laatst bekende stand op dit apparaat (voor zonder internet en een snelle start).
-  // Alleen de cijfers, nooit de toegangscode. "Gegevens wissen" haalt dit ook weg.
+  // Last known state on this device (for no internet and a quick start).
+  // Only the figures, never the access code. "Clear data" removes this too.
   // ---------------------------------------------------------------------------
   const LS_STAND = 'btcdash.laatsteStand';   // { opgehaald: ms, data }
   const LS_KOERS = 'btcdash.laatsteKoers';   // { price, open24, at }
   const LS_GRAFIEK = 'btcdash.laatsteGrafiek'; // { range, allesStart, candles }
 
-  function bewaarJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* vol of private mode */ } }
+  function bewaarJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or private mode */ } }
   function leesJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
 
   function bewaarStand(data) { bewaarJson(LS_STAND, { opgehaald: Date.now(), data }); }
@@ -256,14 +257,14 @@
     return s;
   }
 
-  const tijdTekst = (ms) => new Date(ms).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const tijdTekst = (ms) => new Date(ms).toLocaleString(LOCALE, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
   function toonOffline() {
     const el = $('offlineBar');
     const van = state.standVan || leesStand()?.opgehaald;
-    const titel = navigator.onLine === false ? 'Geen verbinding met internet' : 'De gegevens konden even niet worden opgehaald';
+    const titel = navigator.onLine === false ? 'No internet connection' : 'The data could not be fetched just now';
     el.innerHTML = `<p class="font-bold">📡 ${titel}</p>
-      <p class="mt-1 text-sm uitleg">U ziet de laatst bekende stand${van ? ` (opgehaald op ${esc(tijdTekst(van))})` : ''}. Zodra het weer lukt, wordt alles vanzelf bijgewerkt.</p>`;
+      <p class="mt-1 text-sm uitleg">You are seeing the last known state${van ? ` (fetched on ${esc(tijdTekst(van))})` : ''}. As soon as it works again, everything updates by itself.</p>`;
     el.classList.remove('hidden');
     $('staleBar').classList.add('hidden');
   }
@@ -278,29 +279,29 @@
   // Rendering
   // ---------------------------------------------------------------------------
   // ---------------------------------------------------------------------------
-  // Zakgeld-seintje: Bitcoin is het gekozen bedrag + veiligheidsmarge meer waard dan de inleg
-  // (zelfde regel als de e-mail in het Apps Script; het bedrag staat daar in UITHAAL_BEDRAG)
+  // Pocket-money alert: the Bitcoin is worth the chosen amount + safety margin more than the investment
+  // (same rule as the e-mail in Apps Script; the amount is stored there in UITHAAL_BEDRAG)
   // ---------------------------------------------------------------------------
-  const UITHAAL_BEDRAG = 200;      // standaard, als het script (nog) geen bedrag meestuurt
-  const UITHAAL_BEDRAG_MIN = 100;  // schuif: van ...
-  const UITHAAL_BEDRAG_MAX = 1000; // ... tot ...
-  const UITHAAL_BEDRAG_STAP = 25;  // ... in stappen van
-  const UITHAAL_MARGE_PCT = 0.10;  // marge 10% van het bedrag ...
-  const UITHAAL_MARGE_MIN = 20;    // ... maar minstens € 20
+  const UITHAAL_BEDRAG = 200;      // default, when the script does not (yet) send an amount
+  const UITHAAL_BEDRAG_MIN = 100;  // slider: from ...
+  const UITHAAL_BEDRAG_MAX = 1000; // ... to ...
+  const UITHAAL_BEDRAG_STAP = 25;  // ... in steps of
+  const UITHAAL_MARGE_PCT = 0.10;  // margin 10% of the amount ...
+  const UITHAAL_MARGE_MIN = 20;    // ... but at least € 20
   const UITHAAL_RESET_PCT = 0.75;
-  // Naam en website van de beurs (uit het script: overzicht.aanbieder, zie aanbieders.gs). Ouder script: Bitvavo.
+  // Name and website of the exchange (from the script: overzicht.exchange, see exchanges.gs). Older script: Bitvavo.
   function beurs() {
-    const a = state.data?.overzicht?.aanbieder;
+    const a = state.data?.overzicht?.exchange;
     if (!a || typeof a !== 'object') return { naam: 'Bitvavo', website: 'https://account.bitvavo.com/' };
     const website = /^https:\/\//.test(String(a.website || '')) ? String(a.website) : '';
-    return { naam: String(a.naam || 'de beurs'), website };
+    return { naam: String(a.name || 'the exchange'), website };
   }
   const UITHAAL_DALING = 0.03;
 
-  /** Veiligheidsmarge bij een bedrag (zelfde formule als uithaalMarge_() in het script). */
+  /** Safety margin for an amount (same formula as uithaalMarge_() in the script). */
   function margeVoor(bedrag) { return Math.max(UITHAAL_MARGE_MIN, Math.round(bedrag * UITHAAL_MARGE_PCT)); }
 
-  // Fase van het seintje: 'wacht' (nog niet bij bedrag + marge), 'klaar' (wel, prijs volgen), 'verkoop' (nu verkopen)
+  // Alert phase: 'wacht' (waiting: not yet at amount + margin), 'klaar' (ready: follow the price), 'verkoop' (sell now)
   function uithaalStand() {
     const o = state.data?.overzicht;
     const koers = live.price || o?.liveKoers;
@@ -323,9 +324,9 @@
   }
 
   const knopBeurs = () => !beurs().website ? '' : `<a href="${esc(beurs().website)}" target="_blank" rel="noopener noreferrer"
-          class="mt-4 inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[52px] px-6 rounded-xl bg-up text-white text-lg font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Naar ${esc(beurs().naam)} ↗</a>`;
+          class="mt-4 inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[52px] px-6 rounded-xl bg-up text-white text-lg font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Go to ${esc(beurs().naam)} ↗</a>`;
   const knopAanpassen = (bedrag) => !isHoofd() ? '' : `<button type="button" data-action="uithaal-instel"
-          class="mt-3 min-h-[44px] px-1 text-sm font-semibold underline underline-offset-2 text-ink-400 hover:text-ink-950" aria-label="Bedrag aanpassen, nu ${eur0(bedrag)}">Bedrag aanpassen</button>`;
+          class="mt-3 min-h-[44px] px-1 text-sm font-semibold underline underline-offset-2 text-ink-400 hover:text-ink-950" aria-label="Change amount, now ${eur0(bedrag)}">Change amount</button>`;
 
   function renderUithaal() {
     const el = $('uithaalBox');
@@ -339,31 +340,31 @@
       const nu = over >= bedrag ? bedrag : Math.max(0, Math.floor(over / 10) * 10);
       el.className = 'mx-5 sm:mx-7 mb-5 rounded-2xl border-2 border-up bg-green-50 p-4 sm:p-5';
       el.innerHTML = `
-        <p class="text-lg sm:text-xl font-bold text-up">💶 Nu verkopen: haal ${eur0(nu)} uit</p>
-        <p class="mt-1.5 text-ink-300">De prijs is van de hoogste stand (<span class="num">${eur0(piek)}</span>) aan het zakken. Dit is een goed moment om het zakgeld vast te zetten.</p>
+        <p class="text-lg sm:text-xl font-bold text-up">💶 Sell now: take out ${eur0(nu)}</p>
+        <p class="mt-1.5 text-ink-300">The price is dropping from the peak (<span class="num">${eur0(piek)}</span>). This is a good moment to lock in the pocket money.</p>
         <ol class="mt-3 space-y-1.5 text-ink-300 list-decimal pl-5">
-          <li>Verkoop bij ${esc(beurs().naam)} voor <b class="num">${eur0(nu)}</b> aan Bitcoin.</li>
-          <li>Maak de euro's over naar uw bankrekening.</li>
+          <li>Sell <b class="num">${eur0(nu)}</b> worth of Bitcoin on ${esc(beurs().naam)}.</li>
+          <li>Transfer the euros to your bank account.</li>
         </ol>
         ${knopBeurs()}
-        <p class="mt-3 text-sm uitleg">Uw Bitcoin is nu <span class="num">${eur0(over)}</span> meer waard dan uw inleg. Uw inleg blijft gewoon staan. U krijgt hierover ook een e-mail.</p>`;
+        <p class="mt-3 text-sm uitleg">Your Bitcoin is now worth <span class="num">${eur0(over)}</span> more than your investment. Your investment stays as it is. You will also get an e-mail about this.</p>`;
       return;
     }
 
     if (fase === 'klaar') {
       el.className = 'mx-5 sm:mx-7 mb-5 rounded-2xl border-2 border-up/50 bg-green-50 p-4 sm:p-5';
       el.innerHTML = `
-        <p class="text-lg sm:text-xl font-bold text-up">✅ U kunt ${eur0(bedrag)} uithalen</p>
-        <p class="mt-1.5 text-ink-300">Uw Bitcoin is nu <b class="num">${eur0(over)}</b> meer waard dan uw inleg. Na het verkopen blijft er nog <b class="num">${eur0(over - bedrag)}</b> speling over.</p>
-        <p class="mt-2 text-ink-300"><b>Tip: wacht eventueel nog even.</b> Zolang de prijs stijgt, wordt het alleen maar meer. Wij houden de hoogste prijs bij.
-          Zakt de prijs naar <b class="num">${eur0(verkoopKoers)}</b>, dan krijgt u het seintje <b>"nu verkopen"</b>.</p>
+        <p class="text-lg sm:text-xl font-bold text-up">✅ You can take out ${eur0(bedrag)}</p>
+        <p class="mt-1.5 text-ink-300">Your Bitcoin is now worth <b class="num">${eur0(over)}</b> more than your investment. After selling there is still <b class="num">${eur0(over - bedrag)}</b> of room left.</p>
+        <p class="mt-2 text-ink-300"><b>Tip: you may want to wait a little.</b> As long as the price rises, it only gets more. We keep track of the highest price.
+          If the price drops to <b class="num">${eur0(verkoopKoers)}</b>, you get the <b>"sell now"</b> alert.</p>
         <div class="mt-3 grid grid-cols-3 gap-2 text-center text-sm">
-          <div class="rounded-xl bg-white border border-line p-2"><p class="uitleg">Nu</p><p class="num font-bold">${eur0(koers)}</p></div>
-          <div class="rounded-xl bg-white border border-line p-2"><p class="uitleg">Hoogste</p><p class="num font-bold">${eur0(piek)}</p></div>
-          <div class="rounded-xl bg-white border border-up/40 p-2"><p class="uitleg">Verkopen bij</p><p class="num font-bold text-up">${eur0(verkoopKoers)}</p></div>
+          <div class="rounded-xl bg-white border border-line p-2"><p class="uitleg">Now</p><p class="num font-bold">${eur0(koers)}</p></div>
+          <div class="rounded-xl bg-white border border-line p-2"><p class="uitleg">Highest</p><p class="num font-bold">${eur0(piek)}</p></div>
+          <div class="rounded-xl bg-white border border-up/40 p-2"><p class="uitleg">Sell at</p><p class="num font-bold text-up">${eur0(verkoopKoers)}</p></div>
         </div>
         ${knopBeurs()}
-        <p class="mt-3 text-sm uitleg">"Verkopen bij" ligt ${pct(daling)} onder de hoogste prijs, maar nooit lager dan <span class="num">${eur0(grensKoers)}</span> (${eur0(bedrag)} + ${eur0(marge)} marge).</p>
+        <p class="mt-3 text-sm uitleg">"Sell at" is ${pct(daling)} below the highest price, but never lower than <span class="num">${eur0(grensKoers)}</span> (${eur0(bedrag)} + ${eur0(marge)} margin).</p>
         ${knopAanpassen(bedrag)}`;
       return;
     }
@@ -372,22 +373,22 @@
     el.className = 'mx-5 sm:mx-7 mb-5 rounded-2xl border border-line bg-ink-850 p-4 sm:p-5';
     el.innerHTML = `
       <div class="flex items-center justify-between gap-3">
-        <p class="font-semibold text-ink-950">🔔 Seintje bij ${eur0(bedrag)} winst</p>
-        <span class="num text-sm font-semibold text-ink-400 whitespace-nowrap">${over > 0 ? eur0(over) : '€ 0'} / ${eur0(grens)}</span>
+        <p class="font-semibold text-ink-950">🔔 Alert at ${eur0(bedrag)} profit</p>
+        <span class="num text-sm font-semibold text-ink-400 whitespace-nowrap">${over > 0 ? eur0(over) : eur0(0)} / ${eur0(grens)}</span>
       </div>
       <div class="mt-3 h-3 rounded-full bg-ink-700 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${grens}" aria-valuenow="${Math.max(0, Math.round(over))}">
         <div class="h-full rounded-full bg-up transition-all" style="width:${(voortgang * 100).toFixed(1)}%"></div>
       </div>
       <p class="mt-3 text-ink-300">${over < 0
-        ? `Uw Bitcoin is nu <b class="num">${eur0(-over)}</b> minder waard dan uw inleg.`
-        : `Uw Bitcoin is nu <b class="num">${eur0(over)}</b> meer waard dan uw inleg.`}
-        Nog <b class="num">${eur0(grens - over)}</b> te gaan.</p>
-      <p class="mt-1 text-sm uitleg">Het seintje komt bij ${eur0(bedrag)} + ${eur0(marge)} veiligheidsmarge, bij een prijs van ongeveer <span class="num">${eur0(grensKoers)}</span> per Bitcoin. Dan krijgt u ook een e-mail.</p>
+        ? `Your Bitcoin is now worth <b class="num">${eur0(-over)}</b> less than your investment.`
+        : `Your Bitcoin is now worth <b class="num">${eur0(over)}</b> more than your investment.`}
+        <b class="num">${eur0(grens - over)}</b> to go.</p>
+      <p class="mt-1 text-sm uitleg">The alert comes at ${eur0(bedrag)} + ${eur0(marge)} safety margin, at a price of about <span class="num">${eur0(grensKoers)}</span> per Bitcoin. Then you also get an e-mail.</p>
       ${knopAanpassen(bedrag)}`;
   }
 
   // ---------------------------------------------------------------------------
-  // Schuif: hoeveel zakgeld per keer (bewaard in het script, geldt ook voor de mail)
+  // Slider: how much pocket money each time (stored in the script, also applies to the e-mail)
   // ---------------------------------------------------------------------------
   const uiInstel = { open: false, bedrag: UITHAAL_BEDRAG };
 
@@ -426,8 +427,8 @@
     $('uiSchuif').setAttribute('aria-valuetext', eur0(b));
     $('uiMin').disabled = b <= UITHAAL_BEDRAG_MIN;
     $('uiPlus').disabled = b >= UITHAAL_BEDRAG_MAX;
-    $('uiUitleg').innerHTML = `Het seintje komt als uw Bitcoin <b class="num">${eur0(b + m)}</b> meer waard is dan uw inleg:
-      <span class="num">${eur0(b)}</span> + <span class="num">${eur0(m)}</span> veiligheidsmarge.${isNum(koers) ? ` Dat is bij ongeveer <b class="num">${eur0(koers)}</b> per Bitcoin.` : ''}`;
+    $('uiUitleg').innerHTML = `The alert comes when your Bitcoin is worth <b class="num">${eur0(b + m)}</b> more than your investment:
+      <span class="num">${eur0(b)}</span> + <span class="num">${eur0(m)}</span> safety margin.${isNum(koers) ? ` That is at about <b class="num">${eur0(koers)}</b> per Bitcoin.` : ''}`;
   }
 
   function uithaalMelding(tekst, soort) {
@@ -439,33 +440,33 @@
 
   async function bewaarUithaalBedrag() {
     const { url, token } = getConfig();
-    if (!url || !token) { uithaalMelding('Geen verbinding met het script.', 'fout'); return; }
+    if (!url || !token) { uithaalMelding('No connection with the script.', 'fout'); return; }
     const b = uiInstel.bedrag;
     const knop = $('uiBewaar');
     knop.disabled = true;
-    uithaalMelding('Bezig met bewaren…');
+    uithaalMelding('Saving…');
     try {
       const data = await fetchData(url, token, { actie: 'uithaal', bedrag: b });
-      if (data?.overzicht?.uithaal?.bedrag !== b) { uithaalMelding('Bewaren lukte niet: het script kent deze instelling nog niet.', 'fout'); return; }
+      if (data?.overzicht?.uithaal?.bedrag !== b) { uithaalMelding('Saving did not work: the script does not know this setting yet.', 'fout'); return; }
       state.bewaardOp = Date.now();
       bewaarStand(data);
       render(data);
       sluitUithaalInstel();
     } catch (e) {
-      uithaalMelding('Bewaren lukte niet: ' + e.message, 'fout');
+      uithaalMelding('Saving did not work: ' + e.message, 'fout');
     } finally {
       knop.disabled = false;
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Zakgeld-teller
+  // Pocket-money counter
   // ---------------------------------------------------------------------------
   function renderZakgeld() {
     const o = state.data?.overzicht;
     if (!o) return;
-    // Voorkeur: echte euro-opnames naar de bank (werkt bij elke manier van verkopen).
-    // Oudere versie van het script: terugvallen op uitgevoerde verkoopopdrachten.
+    // Preferred: real euro withdrawals to the bank (works for every way of selling).
+    // Older version of the script: fall back to filled sell orders.
     const opnames = Array.isArray(o.zakgeld);
     const verkopen = (opnames
       ? o.zakgeld.filter((x) => isNum(x.eur)).map((x) => ({ d: parseNL(x.datum), eur: x.eur }))
@@ -483,18 +484,18 @@
     setText('zgTotaal', eur(totaal));
 
     const rijen = verkopen.slice(0, 5).map((v) => `
-      <div class="rij"><span class="text-ink-300">${v.d ? v.d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</span><span class="num font-semibold text-up">+${eur(v.eur)}</span></div>`).join('');
-    const eerderRij = eerder > 0.005 ? `<div class="rij"><span class="text-ink-300">Eerder uitgehaald</span><span class="num font-semibold">${eur(eerder)}</span></div>` : '';
+      <div class="rij"><span class="text-ink-300">${v.d ? v.d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</span><span class="num font-semibold text-up">+${eur(v.eur)}</span></div>`).join('');
+    const eerderRij = eerder > 0.005 ? `<div class="rij"><span class="text-ink-300">Taken out earlier</span><span class="num font-semibold">${eur(eerder)}</span></div>` : '';
     const bitvavoRij = opBitvavo > 0.005
-      ? `<div class="mt-3 rounded-xl bg-amber-50 border border-warn/30 px-3.5 py-3 text-sm text-amber-900">💡 Er staat nog <b class="num">${eur(opBitvavo)}</b> op uw rekening bij ${esc(beurs().naam)} (verkocht, nog niet naar de bank). Maak het over naar uw bank, dan telt het hier mee.</div>`
+      ? `<div class="mt-3 rounded-xl bg-amber-50 border border-warn/30 px-3.5 py-3 text-sm text-amber-900">💡 There is still <b class="num">${eur(opBitvavo)}</b> in your account on ${esc(beurs().naam)} (sold, not yet sent to the bank). Transfer it to your bank, then it counts here.</div>`
       : '';
     $('zgLijst').innerHTML = ((rijen || eerderRij)
-      ? `<p class="font-semibold text-ink-950 mb-1">${opnames ? 'Naar de bank overgemaakt' : 'Keer voor keer'}</p>${rijen}${eerderRij}`
-      : '<p class="uitleg">Nog niets uitgehaald.</p>') + bitvavoRij;
+      ? `<p class="font-semibold text-ink-950 mb-1">${opnames ? 'Transferred to the bank' : 'Time by time'}</p>${rijen}${eerderRij}`
+      : '<p class="uitleg">Nothing taken out yet.</p>') + bitvavoRij;
   }
 
   // ---------------------------------------------------------------------------
-  // Verkochte Bitcoin (alle verkopen met tijdstip)
+  // Bitcoin sold (all sales with time)
   // ---------------------------------------------------------------------------
   const VK_KORT = 5;
   let vkAlles = false;
@@ -509,12 +510,12 @@
     const totBtc = lijst.reduce((t, v) => t + (v.btc || 0), 0);
     const totNetto = lijst.reduce((t, v) => t + (v.netto || 0), 0);
     $('vkSamenvatting').innerHTML = lijst.length
-      ? `${lijst.length === 1 ? 'Eén keer' : `${lijst.length} keer`} verkocht, samen <b class="num">${fmtBtc.format(totBtc)} BTC</b>. Daarvoor ontvangen (na kosten): <b class="num text-up">${eur(totNetto)}</b>.`
-      : 'Nog niets verkocht.';
+      ? `Sold ${lijst.length === 1 ? 'once' : `${lijst.length} times`}, <b class="num">${fmtBtc.format(totBtc)} BTC</b> in total. Received for it (after fees): <b class="num text-up">${eur(totNetto)}</b>.`
+      : 'Nothing sold yet.';
     const tijd = (v) => {
       if (!v.d) return v.datum ? esc(v.datum) : '—';
       const m = /\d{1,2}:\d{2}(:\d{2})?$/.exec(v.datum || '');
-      return v.d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) + (m ? ` om ${m[0]}` : '');
+      return v.d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) + (m ? ` at ${m[0]}` : '');
     };
     const zicht = vkAlles ? lijst : lijst.slice(0, VK_KORT);
     $('vkLijst').innerHTML = zicht.map((v) => `
@@ -523,16 +524,16 @@
           <p class="font-semibold text-ink-950">${tijd(v)}</p>
           <p class="num font-bold text-up whitespace-nowrap">+${eur(v.netto)}</p>
         </div>
-        <p class="mt-1 text-ink-300"><span class="num">${fmtBtc.format(v.btc || 0)}</span> BTC verkocht${isNum(v.koers) ? ` à <span class="num">${eur0(v.koers)}</span> per Bitcoin` : ''}.</p>
-        <p class="mt-0.5 text-sm uitleg num">Opbrengst ${eur(v.bruto)}${v.kosten ? ` − kosten ${eur(v.kosten)}` : ''} = ${eur(v.netto)}</p>
+        <p class="mt-1 text-ink-300"><span class="num">${fmtBtc.format(v.btc || 0)}</span> BTC sold${isNum(v.koers) ? ` at <span class="num">${eur0(v.koers)}</span> per Bitcoin` : ''}.</p>
+        <p class="mt-0.5 text-sm uitleg num">Proceeds ${eur(v.bruto)}${v.kosten ? ` − fee ${eur(v.kosten)}` : ''} = ${eur(v.netto)}</p>
       </div>`).join('');
     const btn = $('vkMeer');
     btn.classList.toggle('hidden', lijst.length <= VK_KORT);
-    btn.textContent = vkAlles ? 'Toon minder' : `Toon alles (${lijst.length})`;
+    btn.textContent = vkAlles ? 'Show less' : `Show all (${lijst.length})`;
   }
 
   // ---------------------------------------------------------------------------
-  // Bij welke prijs…? (quitte en de grens voor het zakgeld-seintje)
+  // At what price…? (break-even and the threshold for the pocket-money alert)
   // ---------------------------------------------------------------------------
   function renderGrenzen() {
     const box = $('koersGrenzen');
@@ -547,18 +548,18 @@
         <p class="text-sm uitleg">${titel}</p>
         <p class="num text-xl font-bold mt-0.5">${eur0(grens)}</p>
         <p class="text-sm mt-0.5 ${gehaald ? 'text-up font-semibold' : 'text-ink-300'}">${gehaald
-          ? '✓ Nu al bereikt'
-          : `Nog <span class="num">${eur0(grens - st.koers)}</span> hoger (<span class="num">${pct(nodig)}</span>)`}</p>
+          ? '✓ Already reached'
+          : `<span class="num">${eur0(grens - st.koers)}</span> higher to go (<span class="num">${pct(nodig)}</span>)`}</p>
         <p class="text-xs uitleg mt-1">${uitleg}</p>
       </div>`;
     };
     $('kgTegels').innerHTML =
-      tegel('In de plus vanaf', quitte, 'Boven deze prijs is alles samen meer waard dan wat we erin stopten.') +
-      tegel(`${eur0(st.bedrag)} uithalen vanaf`, st.grensKoers, `Boven deze prijs is de Bitcoin ${eur0(st.grens)} meer waard dan de inleg (${eur0(st.bedrag)} + ${eur0(st.grens - st.bedrag)} marge).`);
+      tegel('In profit from', quitte, 'Above this price everything together is worth more than what we put in.') +
+      tegel(`Take out ${eur0(st.bedrag)} from`, st.grensKoers, `Above this price the Bitcoin is worth ${eur0(st.grens)} more than the investment (${eur0(st.bedrag)} + ${eur0(st.grens - st.bedrag)} margin).`);
   }
 
   // ---------------------------------------------------------------------------
-  // Totaal betaalde kosten
+  // Total fees paid
   // ---------------------------------------------------------------------------
   function renderKosten() {
     const k = state.data?.overzicht?.kosten;
@@ -568,29 +569,29 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Waarschuwing als de gegevens oud zijn
+  // Warning when the data is old
   // ---------------------------------------------------------------------------
   const STALE_MIN = 60;
   function renderStale() {
     const el = $('staleBar');
-    // Zonder internet zegt de offline-balk al genoeg.
+    // Without internet the offline bar already says enough.
     if (!$('offlineBar').classList.contains('hidden')) { el.classList.add('hidden'); return; }
     const o = state.data?.overzicht;
     const t = parseNL(o?.laatstGesynchroniseerd);
     if (!t) { el.classList.add('hidden'); return; }
     const min = Math.round((Date.now() - t.getTime()) / 60000);
     if (min < STALE_MIN) { el.classList.add('hidden'); return; }
-    const duur = min < 120 ? `${min} minuten` : min < 48 * 60 ? `${Math.round(min / 60)} uur` : `${Math.round(min / 1440)} dagen`;
+    const duur = min < 120 ? `${min} minutes` : min < 48 * 60 ? `${Math.round(min / 60)} hours` : `${Math.round(min / 1440)} days`;
     const fout = o.syncFout ? String(o.syncFout).replace(/[<>&"]/g, '') : '';
-    el.innerHTML = `<p class="font-bold">⚠️ De gegevens zijn al ${duur} niet bijgewerkt</p>
-      <p class="mt-1 text-sm">Laatst bijgewerkt: <span class="num">${String(o.laatstGesynchroniseerd).replace(/[<>&"]/g, '')}</span>. De bedragen kunnen daardoor verouderd zijn (de live prijs klopt wel). ${fout ? 'Melding van het script: ' + fout : 'Waarschijnlijk is het ophalen bij ' + esc(beurs().naam) + ' even gestopt.'}</p>`;
+    el.innerHTML = `<p class="font-bold">⚠️ The data has not been updated for ${duur}</p>
+      <p class="mt-1 text-sm">Last updated: <span class="num">${String(o.laatstGesynchroniseerd).replace(/[<>&"]/g, '')}</span>. The amounts may therefore be out of date (the live price is still correct). ${fout ? 'Message from the script: ' + fout : 'Fetching from ' + esc(beurs().naam) + ' has probably stopped for a moment.'}</p>`;
     el.classList.remove('hidden');
   }
 
   /**
-   * "Hoe staat het ervoor?" met de live prijs, zodat het dezelfde bedragen toont als de kijkstand.
-   * De stand uit het script geldt voor de koers van de laatste sync; het koersverschil sinds dan
-   * telt mee op de bitcoin die we nog hebben.
+   * "How are we doing?" with the live price, so it shows the same amounts as the big view.
+   * The state from the script applies to the price of the last sync; the price difference since then
+   * counts on the bitcoin we still have.
    */
   function renderStatus() {
     const o = state.data?.overzicht;
@@ -598,23 +599,23 @@
     const k = isNum(live.price) ? live.price : o.liveKoers;
     const delta = isNum(live.price) && isNum(o.liveKoers) && isNum(o.aantalBtc) ? o.aantalBtc * (live.price - o.liveKoers) : 0;
     const w = liveWinst();
-    // Zelfde basis als het percentage in de sheet (B9/B10); anders de inleg.
+    // Same base as the percentage in the sheet (B9/B10); otherwise the investment.
     const basis = isNum(o.totaleWinstEur) && isNum(o.totaleWinstPct) && Math.abs(o.totaleWinstPct) > 1e-6
       ? o.totaleWinstEur / o.totaleWinstPct : o.inleg;
     const wPct = isNum(w) && isNum(basis) && basis > 0 ? w / basis : o.totaleWinstPct;
     const plus = isNum(w) && Math.round(w) > 0;
     const min = isNum(w) && Math.round(w) < 0;
 
-    // Hoofdzin in gewone taal
+    // Main sentence in plain words
     const zin = $('statusZin');
     zin.classList.remove('skeleton', 'text-up', 'text-down');
-    if (plus) { zin.textContent = `We staan ${eur0(w)} in de plus`; zin.classList.add('text-up'); }
-    else if (min) { zin.textContent = `We staan ${eur0(-w)} in de min`; zin.classList.add('text-down'); }
-    else zin.textContent = isNum(w) ? 'We staan precies quitte' : 'Nog geen gegevens';
+    if (plus) { zin.textContent = `We are ${eur0(w)} in profit`; zin.classList.add('text-up'); }
+    else if (min) { zin.textContent = `We are ${eur0(-w)} at a loss`; zin.classList.add('text-down'); }
+    else zin.textContent = isNum(w) ? 'We are exactly break-even' : 'No data yet';
     $('statusSub').textContent = isNum(wPct)
       ? (wPct >= 0
-        ? `Dat is ${pct(wPct)} meer dan we erin hebben gestopt.`
-        : `Dat is ${pct(-wPct)} minder dan we erin hebben gestopt.`)
+        ? `That is ${pct(wPct)} more than we put in.`
+        : `That is ${pct(-wPct)} less than we put in.`)
       : '';
     $('statusBand').className = 'px-5 sm:px-7 py-6 border-b border-line ' + (plus ? 'bg-green-50' : min ? 'bg-rose-50' : 'bg-ink-850');
 
@@ -625,7 +626,7 @@
     setText('opgenomenBank', eur(o.opgenomenBank));
     setText('aantalBtc', isNum(o.aantalBtc) ? fmtBtc.format(o.aantalBtc) + ' BTC' : '—');
 
-    // Verdeling Trezor / beurs (alleen als het script trezorBtc meestuurt)
+    // Split hardware wallet / exchange (only when the script sends trezorBtc)
     const heeftTrezor = isNum(o.trezorBtc) && isNum(o.aantalBtc);
     $('verdeling').classList.toggle('hidden', !heeftTrezor);
     if (heeftTrezor) {
@@ -656,20 +657,20 @@
     setText('startDatum', o.startDatum || '—');
 
 
-    // Prijs
+    // Price
     if (!live.price) setText('liveKoers', eur(o.liveKoers));
     const top = o.afstandTopPct;
     $('topTekst').textContent = !isNum(o.highWaterMark) ? ''
-      : isNum(top) && top >= -0.001 ? 'Dat is de hoogste prijs sinds we meten.'
-      : `De hoogste prijs sinds we meten was ${eur0(o.highWaterMark)}. Nu is het ${pct(Math.abs(top))} lager.`;
+      : isNum(top) && top >= -0.001 ? 'That is the highest price since we started measuring.'
+      : `The highest price since we started measuring was ${eur0(o.highWaterMark)}. It is now ${pct(Math.abs(top))} lower.`;
 
     const vt = $('versionTag');
-    vt.textContent = o.versie ? `Wat is er nieuw? (${o.versie})` : '';
+    vt.textContent = o.versie ? `What's new? (${o.versie})` : '';
     vt.classList.toggle('hidden', !o.versie);
     $('footerSync').textContent = o.laatstGesynchroniseerd || '';
 
     renderChart();
-    // "Alles" geladen voordat de startdatum bekend was? Dan opnieuw ophalen vanaf de start.
+    // "All" loaded before the start date was known? Then fetch again from the start.
     if (live.range === 'alles' && live.started && startMs() !== live.allesStart) loadPriceChart();
     else if (live.candles.length) drawPrice(false);
     if (kijk.open) { if (startMs() !== kjg.start) laadKijkGrafiek(true); else tekenKijkGrafiek(false); }
@@ -679,9 +680,9 @@
 
 
   // ---------------------------------------------------------------------------
-  // Grafieken
+  // Charts
   // ---------------------------------------------------------------------------
-  /** Lettergrootte voor grafieken: groeit mee met de schermbreedte. */
+  /** Font size for charts: grows with the screen width. */
   function chartFs() {
     const w = window.innerWidth;
     const basis = w >= 2200 ? 17 : w >= 1536 ? 15 : 13;
@@ -690,7 +691,7 @@
   }
   const hasChart = typeof window.Chart !== 'undefined';
 
-  // Kleuren uit de CSS-variabelen (index.html), zodat de grafieken de donkere modus volgen.
+  // Colours from the CSS variables (index.html), so the charts follow dark mode.
   // kl('up') -> 'rgb(21 128 61)', kl('up', .14) -> 'rgb(21 128 61 / 0.14)'
   const kleurCache = {};
   function kl(naam, alfa) {
@@ -743,13 +744,13 @@
     if (weinig) {
       const alle = (state.data?.historie || []).length;
       hint.textContent = alle < 3
-        ? `Er zijn nog maar ${alle} ${alle === 1 ? 'dag' : 'dagen'} bekend. Elke dag komt er één bij; na een paar dagen ziet u hier een lijn.`
-        : 'In deze periode zijn te weinig dagen bekend. Kies "Alles".';
+        ? `Only ${alle} ${alle === 1 ? 'day is' : 'days are'} known so far. One is added every day; after a few days you will see a line here.`
+        : 'Too few days are known in this period. Choose "All".';
     }
 
     const datasets = winstModus ? [
       {
-        label: 'Winst', data: rows.map((r) => r.winstEur),
+        label: 'Profit', data: rows.map((r) => r.winstEur),
         borderColor: kl('up'), borderWidth: 3, tension: 0.3, pointRadius: pr, pointHoverRadius: 6,
         segment: { borderColor: (c) => (c.p0.parsed.y < 0 && c.p1.parsed.y < 0 ? kl('down') : kl('up')) },
         pointBackgroundColor: rows.map((r) => (isNum(r.winstEur) && r.winstEur < 0 ? kl('down') : kl('up'))),
@@ -757,18 +758,18 @@
         fill: { target: { value: 0 }, above: kl('up', 0.14), below: kl('down', 0.14) },
       },
       {
-        label: 'Nul', data: rows.map(() => 0),
+        label: 'Zero', data: rows.map(() => 0),
         borderColor: kl('ink-950'), borderWidth: 1.5, borderDash: [6, 6], pointRadius: 0, pointHoverRadius: 0, fill: false,
       },
     ] : [
       {
-        label: 'Waarde', data: rows.map((r) => r.totaleWaarde),
+        label: 'Value', data: rows.map((r) => r.totaleWaarde),
         borderColor: kl('up'), borderWidth: 3, tension: 0.3, pointRadius: pr, pointHoverRadius: 6, fill: true,
         pointBackgroundColor: kl('up'),
         backgroundColor: (c) => (c.chart.chartArea ? gradient(c.chart.ctx, c.chart.chartArea, 'up') : 'transparent'),
       },
       {
-        label: 'Ingelegd', data: rows.map((r) => (isNum(r.totaleWaarde) && isNum(r.winstEur) ? r.totaleWaarde - r.winstEur : null)),
+        label: 'Invested', data: rows.map((r) => (isNum(r.totaleWaarde) && isNum(r.winstEur) ? r.totaleWaarde - r.winstEur : null)),
         borderColor: kl('ink-950'), borderWidth: 2, borderDash: [6, 6], tension: 0, pointRadius: 0, pointHoverRadius: 4, fill: false,
       },
     ];
@@ -789,9 +790,9 @@
             callbacks: {
               title: (items) => { const r = rows[items[0].dataIndex]; return r ? r.datum : ''; },
               label: (item) => (winstModus
-                ? (item.datasetIndex === 0 ? `${item.parsed.y >= 0 ? 'In de plus' : 'In de min'}: ${eur(Math.abs(item.parsed.y))}` : null)
-                : (item.datasetIndex === 0 ? `Waard: ${eur(item.parsed.y)}` : `Ingelegd: ${eur(item.parsed.y)}`)),
-              afterBody: (items) => { const r = rows[items[0].dataIndex]; return !winstModus && r && isNum(r.winstEur) ? `Verschil: ${signed(r.winstEur, eur)}` : ''; },
+                ? (item.datasetIndex === 0 ? `${item.parsed.y >= 0 ? 'In profit' : 'At a loss'}: ${eur(Math.abs(item.parsed.y))}` : null)
+                : (item.datasetIndex === 0 ? `Worth: ${eur(item.parsed.y)}` : `Invested: ${eur(item.parsed.y)}`)),
+              afterBody: (items) => { const r = rows[items[0].dataIndex]; return !winstModus && r && isNum(r.winstEur) ? `Difference: ${signed(r.winstEur, eur)}` : ''; },
             },
           },
         },
@@ -803,27 +804,27 @@
     };
 
     if (state.chart) state.chart.destroy();
-    if (!hasChart) { $('chartEmpty').textContent = 'De grafiek kon niet laden.'; $('chartEmpty').classList.remove('hidden'); return; }
+    if (!hasChart) { $('chartEmpty').textContent = 'The chart could not load.'; $('chartEmpty').classList.remove('hidden'); return; }
     state.chart = new Chart($('mainChart'), config);
   }
 
   // ---------------------------------------------------------------------------
-  // Live koersgrafiek (openbare marktdata van Bitvavo, geen persoonlijke gegevens)
+  // Live price chart (Bitvavo public market data, no personal data)
   // ---------------------------------------------------------------------------
   const BITVAVO = 'https://api.bitvavo.com/v2';
   const PRANGES = {
-    dag: { interval: '15m', limit: 96, tekst: 'de afgelopen 24 uur' },
-    week: { interval: '2h', limit: 84, tekst: 'de afgelopen week' },
-    maand: { interval: '8h', limit: 93, tekst: 'de afgelopen maand' },
-    jaar: { interval: '1d', limit: 365, tekst: 'het afgelopen jaar' },
-    alles: { interval: '1d', limit: 1440, tekst: 'de hele periode' }, // vanaf de startdatum (max. ~4 jaar)
+    dag: { interval: '15m', limit: 96, tekst: 'the last 24 hours' },
+    week: { interval: '2h', limit: 84, tekst: 'the last week' },
+    maand: { interval: '8h', limit: 93, tekst: 'the last month' },
+    jaar: { interval: '1d', limit: 365, tekst: 'the last year' },
+    alles: { interval: '1d', limit: 1440, tekst: 'the whole period' }, // from the start date (max. ~4 years)
   };
-  /** Startdatum van de belegging (Overzicht!B2) als tijdstip, of null. */
+  /** Start date of the investment (Overview!B2) as a timestamp, or null. */
   const startMs = () => parseNL(state.data?.overzicht?.startDatum)?.getTime() || null;
   function periodeTekst() {
     if (live.range !== 'alles') return PRANGES[live.range].tekst;
     const s = startMs();
-    return s ? `de periode sinds de start (${new Date(s).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })})` : PRANGES.alles.tekst;
+    return s ? `the period since the start (${new Date(s).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })})` : PRANGES.alles.tekst;
   }
   const live = { be: null, marks: [], range: PRANGES[store.get('btcdash.prange')] ? store.get('btcdash.prange') : 'dag', candles: [], chart: null, timer: null, ticks: 0, price: null, started: false };
 
@@ -853,7 +854,7 @@
       $('priceEmpty').classList.add('hidden');
       drawPrice(false);
     } catch {
-      // Geen internet? Dan de laatst bewaarde grafiek van dezelfde periode tonen.
+      // No internet? Then show the last saved chart of the same period.
       const g = leesJson(LS_GRAFIEK);
       if (g && g.range === live.range && Array.isArray(g.candles) && g.candles.length) {
         live.candles = g.candles;
@@ -866,7 +867,7 @@
     }
   }
 
-  /** Verwerkt een nieuwe koers (uit de WebSocket of uit de REST-terugval). */
+  /** Processes a new price (from the WebSocket or from the REST fallback). */
   function zetKoers(p, open24) {
     live.price = p;
     live.at = Date.now();
@@ -878,17 +879,17 @@
     renderGrenzen();
     renderStale();
     $('liveDot').className = 'w-2 h-2 rounded-full bg-up animate-pulse';
-    $('liveTime').textContent = 'live · ' + new Date().toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    $('liveTime').textContent = 'live · ' + new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
     if (live.candles.length) {
       live.candles[live.candles.length - 1].p = p;
-      // Grafiek hooguit eens per 5 seconden bijwerken
+      // Update the chart at most once every 5 seconds
       if (Date.now() - (live.drawnAt || 0) > 5000) { live.drawnAt = Date.now(); drawPrice(true); }
     }
     kijkGrafiekKoers(p);
     renderKijk();
   }
 
-  // Terugval als de WebSocket niet werkt: elke 30 seconden de koers opvragen.
+  // Fallback when the WebSocket does not work: ask for the price every 30 seconds.
   async function tickPrice() {
     if (document.hidden || wsVers()) return;
     try {
@@ -903,8 +904,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Live koers via de openbare WebSocket van Bitvavo (geen sleutel nodig).
-  // Kanaal ticker24h: laatste prijs + openingsprijs van 24 uur geleden, ongeveer elke paar seconden.
+  // Live price through Bitvavo's public WebSocket (no key needed).
+  // Channel ticker24h: last price + opening price of 24 hours ago, roughly every few seconds.
   // ---------------------------------------------------------------------------
   const WS_URL = 'wss://ws.bitvavo.com/v2/';
   const ws = { sock: null, last: 0, retry: 0, timer: null };
@@ -912,7 +913,7 @@
 
   function wsStart() {
     if (!('WebSocket' in window) || document.hidden) return;
-    if (ws.sock && ws.sock.readyState <= 1) return; // CONNECTING of OPEN
+    if (ws.sock && ws.sock.readyState <= 1) return; // CONNECTING or OPEN
     clearTimeout(ws.timer);
     let s;
     try { s = new WebSocket(WS_URL); } catch { wsOpnieuw(); return; }
@@ -951,7 +952,7 @@
     if (s) { try { s.close(); } catch { /* noop */ } }
   }
 
-  /** Verbinding open maar al lang stil? Dan opnieuw verbinden. */
+  /** Connection open but silent for a long time? Then reconnect. */
   function wsWaakhond() {
     const s = ws.sock;
     if (!s || s.readyState !== 1) { if (!s) wsStart(); return; }
@@ -959,7 +960,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Scherm aan laten (Screen Wake Lock API)
+  // Keep the screen on (Screen Wake Lock API)
   // ---------------------------------------------------------------------------
   const LS_SCHERM = 'btcdash.schermAan';
   const scherm = { lock: null, kan: 'wakeLock' in navigator };
@@ -986,7 +987,7 @@
     document.querySelectorAll('.scherm-btn').forEach((b) => {
       b.classList.toggle('hidden', !scherm.kan);
       b.setAttribute('aria-pressed', String(aan));
-      b.textContent = aan ? '☀️ Scherm blijft aan (uitzetten)' : '☀️ Scherm aan laten';
+      b.textContent = aan ? '☀️ Screen stays on (turn off)' : '☀️ Keep screen on';
     });
     $('kjScherm').classList.toggle('hidden', !scherm.lock);
   }
@@ -997,12 +998,12 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Kijkstand: alleen de prijs en de stand, heel groot
+  // Big view: only the price and the state, very large
   // ---------------------------------------------------------------------------
   const LS_KIJK = 'btcdash.kijkstand';
   const kijk = { open: false, timer: null };
 
-  /** Winst/verlies met de live prijs: de stand uit het script plus het koersverschil sinds die stand. */
+  /** Profit/loss at the live price: the state from the script plus the price difference since that state. */
   function liveWinst() {
     const o = state.data?.overzicht;
     if (!o || !isNum(o.totaleWinstEur)) return null;
@@ -1013,7 +1014,7 @@
   function renderKijk() {
     if (!kijk.open) return;
     const nu = new Date();
-    $('kjKlok').textContent = nu.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    $('kjKlok').textContent = nu.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
     const o = state.data?.overzicht;
     const p = isNum(live.price) ? live.price : o?.liveKoers;
@@ -1022,23 +1023,23 @@
     const v = $('kjVerschil');
     if (isNum(live.price) && isNum(live.open24)) {
       const diff = live.price - live.open24;
-      v.textContent = Math.round(diff) === 0 ? 'Even duur als gisteren deze tijd'
-        : `${diff > 0 ? '▲' : '▼'} ${eur0(Math.abs(diff))} ${diff > 0 ? 'duurder' : 'goedkoper'} dan gisteren`;
+      v.textContent = Math.round(diff) === 0 ? 'Same price as this time yesterday'
+        : `${diff > 0 ? '▲' : '▼'} ${eur0(Math.abs(diff))} ${diff > 0 ? 'more expensive' : 'cheaper'} than yesterday`;
       v.className = 'num text-xl sm:text-3xl lg:text-2xl font-semibold mt-3 ' + (Math.round(diff) === 0 ? 'text-ink-400' : diff > 0 ? 'text-up' : 'text-down');
     } else v.textContent = '';
 
     const w = liveWinst();
     const zin = $('kjZin');
-    if (isNum(w) && Math.round(w) > 0) { zin.textContent = `We staan ${eur0(w)} in de\u00a0plus`; zin.className = 'text-[clamp(1.8rem,5.5vw,4.5rem)] font-bold leading-tight text-up'; }
-    else if (isNum(w) && Math.round(w) < 0) { zin.textContent = `We staan ${eur0(-w)} in de\u00a0min`; zin.className = 'text-[clamp(1.8rem,5.5vw,4.5rem)] font-bold leading-tight text-down'; }
-    else { zin.textContent = isNum(w) ? 'We staan precies quitte' : 'Nog geen gegevens'; zin.className = 'text-[clamp(1.8rem,5.5vw,4.5rem)] font-bold leading-tight'; }
+    if (isNum(w) && Math.round(w) > 0) { zin.textContent = `We are ${eur0(w)} in profit`; zin.className = 'text-[clamp(1.8rem,5.5vw,4.5rem)] font-bold leading-tight text-up'; }
+    else if (isNum(w) && Math.round(w) < 0) { zin.textContent = `We are ${eur0(-w)} at a loss`; zin.className = 'text-[clamp(1.8rem,5.5vw,4.5rem)] font-bold leading-tight text-down'; }
+    else { zin.textContent = isNum(w) ? 'We are exactly break-even' : 'No data yet'; zin.className = 'text-[clamp(1.8rem,5.5vw,4.5rem)] font-bold leading-tight'; }
     $('kjStand').className = 'rounded-3xl px-6 sm:px-10 py-4 sm:py-6 ' + (isNum(w) && Math.round(w) > 0 ? 'bg-green-50' : isNum(w) && Math.round(w) < 0 ? 'bg-rose-50' : 'bg-ink-850');
-    // Uitleg onder de stand. "Al op de bank" verklaart waarom we in de plus kunnen staan terwijl
-    // de Bitcoin zelf nog onder de inleg zit (dat laat het seintje zien).
+    // Explanation below the state. "Already in the bank" explains why we can be in profit while
+    // the Bitcoin itself is still below the investment (the alert shows that).
     const opBank = isNum(o?.opgenomenBank) && o.opgenomenBank >= 0.5 ? o.opgenomenBank : 0;
     $('kjSub').innerHTML = isNum(o?.inleg) && isNum(w) && o.inleg > 0
-      ? `<span class="whitespace-nowrap">Ingelegd <span class="num">${eur0(o.inleg)}</span></span> · <span class="whitespace-nowrap">nu <span class="num">${eur0(o.inleg + w)}</span> waard</span>`
-        + (opBank ? `<span class="block">waarvan <span class="num">${eur0(opBank)}</span> al op de bank</span>` : '')
+      ? `<span class="whitespace-nowrap">Invested <span class="num">${eur0(o.inleg)}</span></span> · <span class="whitespace-nowrap">now worth <span class="num">${eur0(o.inleg + w)}</span></span>`
+        + (opBank ? `<span class="block">of which <span class="num">${eur0(opBank)}</span> already in the bank</span>` : '')
       : '';
 
     renderKijkSeintje();
@@ -1046,22 +1047,22 @@
     const sec = live.at ? Math.round((Date.now() - live.at) / 1000) : null;
     const t = $('kjTijd');
     const dot = $('kjDot');
-    if (sec === null) { t.textContent = 'Prijs wordt opgehaald…'; dot.className = 'w-3 h-3 rounded-full bg-ink-500'; }
+    if (sec === null) { t.textContent = 'Fetching the price…'; dot.className = 'w-3 h-3 rounded-full bg-ink-500'; }
     else if (sec < 120) {
-      t.textContent = sec < 10 ? 'Prijs is net bijgewerkt' : `Prijs bijgewerkt ${sec} seconden geleden`;
+      t.textContent = sec < 10 ? 'Price just updated' : `Price updated ${sec} seconds ago`;
       dot.className = 'w-3 h-3 rounded-full bg-up animate-pulse';
     } else {
-      const tijd = new Date(live.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-      t.textContent = `Geen verbinding. Laatste prijs van ${tijd} uur.`;
+      const tijd = new Date(live.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+      t.textContent = `No connection. Last price from ${tijd}.`;
       dot.className = 'w-3 h-3 rounded-full bg-warn';
     }
   }
 
   /**
-   * Seintje bij € 200 in de kijkstand.
-   * Onderweg: alleen de korte zin (hoeveel de Bitcoin boven/onder de inleg staat en hoeveel er nog moet).
-   * Klaar of nu verkopen: een opvallende melding bovenaan met een knop naar Bitvavo.
-   * Dezelfde fasen als renderUithaal() en de e-mail.
+   * Pocket-money alert in the big view.
+   * On the way: only the short sentence (how far the Bitcoin is above/below the investment and how much is still needed).
+   * Ready or sell now: an eye-catching message at the top with a button to the exchange.
+   * The same phases as renderUithaal() and the e-mail.
    */
   let kjSeintjeHtml = '';
   let kjAlertHtml = '';
@@ -1071,14 +1072,14 @@
     const st = uithaalStand();
     const fase = st ? st.fase : null;
 
-    // Onderweg: alleen de zin
+    // On the way: only the sentence
     let html = '';
     if (st && fase === 'wacht') {
       const { grens, over } = st;
       html = `<p class="text-lg sm:text-2xl lg:text-xl text-ink-300 leading-snug">${over < 0
-        ? `Uw Bitcoin is nu <b class="num text-ink-950">${eur0(-over)}</b> minder waard dan uw inleg.`
-        : `Uw Bitcoin is nu <b class="num text-ink-950">${eur0(over)}</b> meer waard dan uw inleg.`}
-        Nog <b class="num text-ink-950">${eur0(grens - over)}</b> te gaan.</p>`;
+        ? `Your Bitcoin is now worth <b class="num text-ink-950">${eur0(-over)}</b> less than your investment.`
+        : `Your Bitcoin is now worth <b class="num text-ink-950">${eur0(over)}</b> more than your investment.`}
+        <b class="num text-ink-950">${eur0(grens - over)}</b> to go.</p>`;
     }
     vak.classList.toggle('hidden', !html);
     if (html !== kjSeintjeHtml) {
@@ -1087,7 +1088,7 @@
       vak.innerHTML = html;
     }
 
-    // Klaar of nu verkopen: melding bovenaan
+    // Ready or sell now: message at the top
     let alert = '';
     let cls = '';
     if (st && (fase === 'klaar' || fase === 'verkoop')) {
@@ -1099,14 +1100,14 @@
         <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
           <div class="flex-1 min-w-0">
             <p class="text-[clamp(1.6rem,4.2vw,3rem)] lg:text-[clamp(1.6rem,2.8vw,2.75rem)] font-bold leading-tight text-up">${nu
-              ? `💶 Nu verkopen: haal ${eur0(bedrag)} uit`
-              : `✅ U kunt ${eur0(bedrag)} uithalen`}</p>
+              ? `💶 Sell now: take out ${eur0(bedrag)}`
+              : `✅ You can take out ${eur0(bedrag)}`}</p>
             <p class="text-lg sm:text-2xl lg:text-xl text-ink-300 mt-1.5 leading-snug">${nu
-              ? `De prijs zakt van de hoogste stand. Verkoop voor <b class="num text-ink-950">${eur0(bedrag)}</b> aan Bitcoin en zet het op de bank.`
-              : `Uw Bitcoin is <b class="num text-ink-950">${eur0(over)}</b> meer waard dan uw inleg. Verkoop voor <b class="num text-ink-950">${eur0(bedrag)}</b> bij ${esc(beurs().naam)}, of wacht op het seintje “nu verkopen” bij <b class="num text-ink-950">${eur0(verkoopKoers)}</b>.`}</p>
+              ? `The price is dropping from the peak. Sell <b class="num text-ink-950">${eur0(bedrag)}</b> worth of Bitcoin and put it in the bank.`
+              : `Your Bitcoin is worth <b class="num text-ink-950">${eur0(over)}</b> more than your investment. Sell <b class="num text-ink-950">${eur0(bedrag)}</b> worth on ${esc(beurs().naam)}, or wait for the “sell now” alert at <b class="num text-ink-950">${eur0(verkoopKoers)}</b>.`}</p>
           </div>
           ${!beurs().website ? '' : `<a href="${esc(beurs().website)}" target="_blank" rel="noopener noreferrer"
-            class="shrink-0 inline-flex items-center justify-center gap-2 min-h-[60px] px-7 rounded-2xl bg-up text-white text-xl sm:text-2xl font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Naar ${esc(beurs().naam)} ↗</a>`}
+            class="shrink-0 inline-flex items-center justify-center gap-2 min-h-[60px] px-7 rounded-2xl bg-up text-white text-xl sm:text-2xl font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Go to ${esc(beurs().naam)} ↗</a>`}
         </div>`;
     }
     balk.classList.toggle('hidden', !alert);
@@ -1119,13 +1120,13 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Kijkstand-grafiek: de prijs sinds de start, stippen op de aankopen en een
-  // kloppende stip op de prijs van nu (bijgewerkt met de live koers).
+  // Big-view chart: the price since the start, dots on the buys and a
+  // pulsing dot on the current price (updated with the live price).
   // ---------------------------------------------------------------------------
   const LS_KJ_GRAFIEK = 'btcdash.laatsteKijkGrafiek'; // { start, candles }
   const kjg = { chart: null, candles: [], marks: [], start: undefined, geladen: 0, laden: false, getekend: 0 };
 
-  /** Fijnere stappen bij een korte periode, zodat de lijn er niet hoekig uitziet. */
+  /** Finer steps for a short period, so the line does not look jagged. */
   function kjInterval(dagen) {
     if (dagen <= 3) return { interval: '15m', ms: 900000 };
     if (dagen <= 14) return { interval: '1h', ms: 3600000 };
@@ -1142,26 +1143,26 @@
     const van = s || Date.now() - 30 * 86400000;
     const dagen = Math.max(1, (Date.now() - van) / 86400000);
     const { interval, ms } = kjInterval(dagen);
-    const marge = Math.max(2 * ms, (Date.now() - van) * 0.04); // iets vóór de start, zodat de eerste stip niet op de rand staat
+    const marge = Math.max(2 * ms, (Date.now() - van) * 0.04); // a bit before the start, so the first dot is not on the edge
     try {
       const d = await fetchJson(`${BITVAVO}/BTC-EUR/candles?interval=${interval}&limit=1440&start=${Math.round(van - marge)}`);
       const c = (Array.isArray(d) ? d : [])
         .map((x) => ({ t: Number(x[0]), p: parseFloat(x[4]) }))
         .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.p))
         .sort((a, b) => a.t - b.t);
-      if (!c.length) throw new Error('leeg');
+      if (!c.length) throw new Error('empty');
       kjg.candles = c; kjg.start = s; kjg.geladen = Date.now();
       bewaarJson(LS_KJ_GRAFIEK, { start: s, candles: c });
     } catch {
-      // Geen internet: de laatst bewaarde grafiek tonen (als die er is).
+      // No internet: show the last saved chart (if there is one).
       const g = leesJson(LS_KJ_GRAFIEK);
       if (!kjg.candles.length && g && Array.isArray(g.candles) && g.candles.length) { kjg.candles = g.candles; kjg.start = g.start; }
-      kjg.geladen = Date.now() - 4 * 60000; // over een minuut opnieuw proberen
+      kjg.geladen = Date.now() - 4 * 60000; // try again in a minute
     } finally { kjg.laden = false; }
     tekenKijkGrafiek(false);
   }
 
-  /** Aankopen/verkopen (zoals in de gewone koersgrafiek) plus de start, als die nog geen eigen stip heeft. */
+  /** Buys/sells (as in the normal price chart) plus the start, if it does not have its own dot yet. */
   function kijkMarks(c) {
     const marks = orderMarks(c);
     const s = startMs();
@@ -1185,12 +1186,12 @@
   function kijkDatum(t, kort) {
     const d = new Date(t);
     const span = kjg.candles.length ? kjg.candles[kjg.candles.length - 1].t - kjg.candles[0].t : 0;
-    if (span <= 3 * 86400000) return d.toLocaleString('nl-NL', kort ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    if (span > 300 * 86400000) return d.toLocaleDateString('nl-NL', kort ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'long', year: 'numeric' });
-    return d.toLocaleDateString('nl-NL', kort ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'long' });
+    if (span <= 3 * 86400000) return d.toLocaleString(LOCALE, kort ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    if (span > 300 * 86400000) return d.toLocaleDateString(LOCALE, kort ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'long', year: 'numeric' });
+    return d.toLocaleDateString(LOCALE, kort ? { day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'long' });
   }
 
-  /** Tekent de labels bij de stippen en zet de kloppende stip op het laatste punt. */
+  /** Draws the labels at the dots and puts the pulsing dot on the last point. */
   const kijkPlugin = {
     id: 'kijk',
     afterDatasetsDraw(chart) {
@@ -1199,7 +1200,7 @@
       const fs = Math.round(chartFs() * 1.15);
       const h = fs + 10;
       ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
-      /** Vak voor een label bij punt (x, y), boven of onder de stip, binnen de grafiek. */
+      /** Box for a label at point (x, y), above or below the dot, inside the chart. */
       const vak = (x, y, tekst, boven) => {
         const w = ctx.measureText(tekst).width + 14;
         const lx = Math.min(Math.max(x - w / 2, a.left), a.right - w);
@@ -1218,27 +1219,27 @@
         ctx.restore();
       };
       const bezet = [];
-      // Eerst het label "Nu" bij het laatste punt: dat gaat altijd voor.
+      // First the label "Now" at the last point: that always comes first.
       const laatste = pts[pts.length - 1];
       const nu = $('kjNu');
       const nuOk = laatste && Number.isFinite(laatste.x) && Number.isFinite(laatste.y);
-      if (nuOk) bezet.push(vak(laatste.x, laatste.y, 'Nu', true));
-      // Labels bij de stippen (alleen als er weinig zijn), boven of onder de stip, nooit over een ander label.
+      if (nuOk) bezet.push(vak(laatste.x, laatste.y, 'Now', true));
+      // Labels at the dots (only when there are few), above or below the dot, never over another label.
       const metLabel = kjg.marks.map((m, i) => (m ? i : -1)).filter((i) => i >= 0);
       if (metLabel.length && metLabel.length <= 5 && a.right - a.left >= 420) {
         metLabel.forEach((i) => {
           const m = kjg.marks[i], pt = pts[i];
           if (!pt) return;
           const d = parseNL(m.datum);
-          const datum = (d || new Date(kjg.candles[i].t)).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
-          const tekst = `${m.sell ? 'Verkocht' : m.start ? 'Gestart' : 'Gekocht'} ${datum}`;
+          const datum = (d || new Date(kjg.candles[i].t)).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+          const tekst = `${m.sell ? 'Sold' : m.start ? 'Started' : 'Bought'} ${datum}`;
           const r = [vak(pt.x, pt.y, tekst, false), vak(pt.x, pt.y, tekst, true)].find((v) => !bezet.some((b) => botst(v, b)));
           if (!r) return;
           bezet.push(r);
           pil(r, m.sell ? kl('warn') : kl('up'));
         });
       }
-      // Kloppende stip op de prijs van nu (een HTML-element boven de grafiek)
+      // Pulsing dot on the current price (an HTML element above the chart)
       if (nuOk) {
         nu.style.left = laatste.x + 'px';
         nu.style.top = laatste.y + 'px';
@@ -1257,9 +1258,9 @@
     const omhoog = last >= first;
     const kleur = omhoog ? kl('up') : kl('down');
     const s = startMs();
-    $('kjGrafiekTitel').textContent = s ? 'De prijs sinds de start' : 'De prijs van de afgelopen maand';
+    $('kjGrafiekTitel').textContent = s ? 'The price since the start' : 'The price over the last month';
     $('kjGrafiekSub').textContent = s
-      ? `Gestart op ${new Date(s).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })} · sindsdien ${omhoog ? 'gestegen' : 'gedaald'} met ${pct(Math.abs(first ? (last - first) / first : 0))}`
+      ? `Started on ${new Date(s).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })} · ${omhoog ? 'up' : 'down'} ${pct(Math.abs(first ? (last - first) / first : 0))} since then`
       : '';
     ['kjNuRing', 'kjNuStip'].forEach((id) => { const el = $(id); el.classList.toggle('bg-up', omhoog); el.classList.toggle('bg-down', !omhoog); });
 
@@ -1315,12 +1316,12 @@
             callbacks: {
               title: (it) => kijkDatum(kjg.candles[it[0].dataIndex].t, false),
               label: (it) => {
-                if (it.datasetIndex === 0) return `Prijs: ${eur0(it.parsed.y)}`;
+                if (it.datasetIndex === 0) return `Price: ${eur0(it.parsed.y)}`;
                 const m = kjg.marks[it.dataIndex];
                 if (!m) return '';
-                const datum = parseNL(m.datum)?.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) || m.datum;
-                if (m.start) return `Gestart op ${datum} (prijs die dag ${eur0(m.koers)})`;
-                return `${m.sell ? 'Verkocht' : 'Gekocht'} op ${datum} bij ${eur0(m.koers)}${isNum(m.netto) ? ` (${m.sell ? 'ontvangen' : 'betaald'} ${eur(m.netto)})` : ''}`;
+                const datum = parseNL(m.datum)?.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) || m.datum;
+                if (m.start) return `Started on ${datum} (price that day ${eur0(m.koers)})`;
+                return `${m.sell ? 'Sold' : 'Bought'} on ${datum} at ${eur0(m.koers)}${isNum(m.netto) ? ` (${m.sell ? 'received' : 'paid'} ${eur(m.netto)})` : ''}`;
               },
             },
           },
@@ -1329,15 +1330,15 @@
           x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: fs }, maxRotation: 0, autoSkip: true, maxTicksLimit: 4, padding: 6, callback: (v, i) => kijkDatum(kjg.candles[i]?.t, true) } },
           y: {
             position: 'right', grid: { color: kl('ink-800') }, border: { display: false },
-            bounds: 'data', // niet uitrekken tot ronde getallen (anders van € 0 tot € 100.000)
+            bounds: 'data', // do not stretch to round numbers (otherwise from € 0 to € 100,000)
             ticks: { font: { size: fs }, callback: (v) => eur0(v), maxTicksLimit: 5, padding: 8 },
             afterDataLimits: (sc) => {
-              // Alleen de prijzen zelf bepalen de schaal (niet vanaf € 0, anders wordt de lijn plat)
+              // Only the prices themselves set the scale (not from € 0, otherwise the line becomes flat)
               const ps = kjg.candles.map((x) => x.p).concat(kjg.marks.filter(Boolean).map((m) => m.koers)).filter(isNum);
               if (!ps.length) return;
               const lo = Math.min(...ps), hi = Math.max(...ps);
               const pad = (hi - lo) * 0.08 || hi * 0.01;
-              // Ronde stappen (bijv. € 5.000), zodat de bedragen op de as makkelijk te lezen zijn
+              // Round steps (e.g. € 5,000), so the amounts on the axis are easy to read
               const ruw = (hi - lo + 2 * pad) / 4;
               const mag = 10 ** Math.floor(Math.log10(ruw));
               const stap = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= ruw);
@@ -1351,7 +1352,7 @@
     });
   }
 
-  /** Nieuwe live koers: laatste punt van de kijkstand-grafiek meeschuiven (hooguit eens per 2 seconden). */
+  /** New live price: move the last point of the big-view chart along (at most once every 2 seconds). */
   function kijkGrafiekKoers(p) {
     if (!kijk.open || !kjg.candles.length) return;
     kjg.candles[kjg.candles.length - 1].p = p;
@@ -1365,7 +1366,7 @@
     $('kijkstand').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     const el = document.documentElement;
-    if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => { /* niet erg */ });
+    if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => { /* not a problem */ });
     renderKijk();
     kijk.timer = setInterval(() => { renderKijk(); laadKijkGrafiek(false); }, 1000);
     if (kjg.candles.length) tekenKijkGrafiek(false);
@@ -1389,15 +1390,15 @@
 
   function priceLabel(t, kort) {
     const d = new Date(t);
-    if (live.range === 'dag') return d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-    if (live.range === 'jaar' && kort) return d.toLocaleDateString('nl-NL', { month: 'short' });
-    if (live.range === 'alles' && kort) return d.toLocaleDateString('nl-NL', { month: 'short', year: '2-digit' });
-    if (live.range === 'alles') return d.toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
-    if (kort) return d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
-    return d.toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    if (live.range === 'dag') return d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    if (live.range === 'jaar' && kort) return d.toLocaleDateString(LOCALE, { month: 'short' });
+    if (live.range === 'alles' && kort) return d.toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' });
+    if (live.range === 'alles') return d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    if (kort) return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
+    return d.toLocaleString(LOCALE, { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   }
 
-  /** Prijs waarboven de totale waarde hoger is dan de inleg. */
+  /** Price above which the total value is higher than the investment. */
   function winstGrens() {
     const o = state.data?.overzicht;
     if (!o || !isNum(o.inleg) || !isNum(o.aantalBtc) || o.aantalBtc <= 0) return null;
@@ -1405,9 +1406,9 @@
   }
 
   /**
-   * Alle aankopen en verkopen voor de stippen in de grafieken.
-   * Voorkeur: tabblad Transacties (via overzicht.aankopen/verkopen), want daar staan ook kopen en
-   * verkopen via de eenvoudige knop in de Bitvavo-app. Ouder script: terugvallen op Afgehandelde Orders.
+   * All buys and sells for the dots in the charts.
+   * Preferred: the Transactions tab (via overzicht.aankopen/verkopen), because it also has buys and
+   * sells through the exchange app's simple button. Older script: fall back to Filled Orders.
    */
   function transacties() {
     const o = state.data?.overzicht;
@@ -1418,7 +1419,7 @@
     return (state.data?.afgehandeldeOrders || []).map((x) => ({ datum: x.datum, sell: isVerkoop(x.type), koers: x.koers, netto: x.nettoEur }));
   }
 
-  /** Aankopen en verkopen koppelen aan het dichtstbijzijnde punt in de grafiek. */
+  /** Link buys and sells to the nearest point in the chart. */
   function orderMarks(c) {
     const marks = new Array(c.length).fill(null);
     const step = c.length > 1 ? c[1].t - c[0].t : 0;
@@ -1468,8 +1469,8 @@
         const inleg = state.data?.overzicht?.inleg;
         const breed = a.right - a.left > 520 && isNum(inleg);
         lijn(live.be, kl('ink-950'), breed
-          ? `Winstgrens: 1 BTC = ${eur0(live.be)} → ons bezit = ${eur0(inleg)} (inleg)`
-          : `Winstgrens: 1 BTC = ${eur0(live.be)}`, 2);
+          ? `Break-even: 1 BTC = ${eur0(live.be)} → our holdings = ${eur0(inleg)} (investment)`
+          : `Break-even: 1 BTC = ${eur0(live.be)}`, 2);
       }
     },
   };
@@ -1480,11 +1481,11 @@
     const aantal = live.marks.filter(Boolean).length;
     $('pLegend').innerHTML = (isNum(be) ? `
       <p class="flex items-start gap-2.5"><span class="inline-block w-7 border-t-2 border-dashed border-ink-950 mt-2.5 shrink-0"></span>
-        <span><strong class="text-ink-950">Winstgrens: 1 Bitcoin = ${eur0(be)}</strong>. Bij deze prijs is ons bezit precies evenveel waard als onze inleg${isNum(state.data?.overzicht?.inleg) ? ` van ${eur0(state.data.overzicht.inleg)}` : ''}.
-        Kost 1 Bitcoin meer (groen vlak), dan staan we in de plus. Minder (rood vlak), dan in de min.
-        Nu staat de prijs <strong class="${nuBoven ? 'text-up' : 'text-down'}">${nuBoven ? 'boven' : 'onder'}</strong> de winstgrens.</span></p>` : '') + `
+        <span><strong class="text-ink-950">Break-even: 1 Bitcoin = ${eur0(be)}</strong>. At this price our holdings are worth exactly as much as our investment${isNum(state.data?.overzicht?.inleg) ? ` of ${eur0(state.data.overzicht.inleg)}` : ''}.
+        If 1 Bitcoin costs more (green area), we are in profit. Less (red area), we are at a loss.
+        The price is now <strong class="${nuBoven ? 'text-up' : 'text-down'}">${nuBoven ? 'above' : 'below'}</strong> break-even.</span></p>` : '') + `
       <p class="flex items-center gap-2.5"><span class="inline-flex gap-1 w-7 shrink-0"><span class="w-3 h-3 rounded-full bg-up"></span><span class="w-3 h-3 rounded-full bg-warn"></span></span>
-        <span>Groene stip = bijgekocht, oranje stip = verkocht.${aantal ? ' Tik op een stip voor details.' : ' In deze periode is niets gekocht of verkocht.'}</span></p>`;
+        <span>Green dot = bought, orange dot = sold.${aantal ? ' Tap a dot for details.' : ' Nothing was bought or sold in this period.'}</span></p>`;
   }
 
   function drawPrice(update) {
@@ -1495,7 +1496,7 @@
     const kleur = diff >= 0 ? kl('up') : kl('down');
     const pc = $('pChange');
     pc.className = 'font-semibold ' + (diff >= 0 ? 'text-up' : 'text-down');
-    pc.textContent = `${diff >= 0 ? '▲ Gestegen' : '▼ Gedaald'} met ${pct(Math.abs(rel))} (${eur0(Math.abs(diff))}) in ${periodeTekst()}`;
+    pc.textContent = `${diff >= 0 ? '▲ Up' : '▼ Down'} ${pct(Math.abs(rel))} (${eur0(Math.abs(diff))}) over ${periodeTekst()}`;
     live.be = winstGrens();
 
     if (update && live.chart) {
@@ -1541,14 +1542,14 @@
             callbacks: {
               title: (it) => priceLabel(live.candles[it[0].dataIndex].t, false),
               label: (it) => {
-                if (it.datasetIndex === 0) return `Prijs: ${eur(it.parsed.y)}`;
+                if (it.datasetIndex === 0) return `Price: ${eur(it.parsed.y)}`;
                 const m = live.marks[it.dataIndex];
-                return m ? `${m.sell ? 'Verkocht' : 'Bijgekocht'} op ${m.datum} bij ${eur0(m.koers)}${isNum(m.netto) ? ` (${m.sell ? 'ontvangen' : 'betaald'} ${eur(m.netto)})` : ''}` : '';
+                return m ? `${m.sell ? 'Sold' : 'Bought'} on ${m.datum} at ${eur0(m.koers)}${isNum(m.netto) ? ` (${m.sell ? 'received' : 'paid'} ${eur(m.netto)})` : ''}` : '';
               },
               afterBody: (it) => {
                 if (!isNum(live.be)) return '';
                 const p = live.candles[it[0].dataIndex].p;
-                return p >= live.be ? 'Boven de winstgrens: in de plus' : 'Onder de winstgrens: in de min';
+                return p >= live.be ? 'Above break-even: in profit' : 'Below break-even: at a loss';
               },
             },
           },
@@ -1558,7 +1559,7 @@
           y: {
             position: 'right', grid: { color: kl('ink-800') }, border: { display: false }, ticks: { callback: (v) => eur0(v), maxTicksLimit: 5, padding: 6 },
             afterDataLimits: (sc) => {
-              // Winstgrens altijd in beeld houden
+              // Always keep break-even in view
               const extra = [live.be];
               extra.filter(isNum).forEach((v) => { sc.min = Math.min(sc.min, v); sc.max = Math.max(sc.max, v); });
               const pad = (sc.max - sc.min) * 0.08 || sc.max * 0.01;
@@ -1579,8 +1580,8 @@
     live.timer = setInterval(() => {
       live.ticks++;
       wsWaakhond();
-      if (live.ticks % 10 === 0) loadPriceChart(); // elke 5 minuten nieuwe koershistorie
-      else tickPrice(); // doet niets zolang de WebSocket prijzen levert
+      if (live.ticks % 10 === 0) loadPriceChart(); // new price history every 5 minutes
+      else tickPrice(); // does nothing as long as the WebSocket delivers prices
     }, 30000);
   }
 
@@ -1601,12 +1602,12 @@
     const notes = (state.data?.releaseNotes || []).filter((n) => n && (n.versie || n.beschrijving));
     const el = $('releaseList');
     if (!notes.length) {
-      el.innerHTML = '<p class="text-sm text-ink-500 text-center py-6">Nog geen release notes beschikbaar.</p>';
+      el.innerHTML = '<p class="text-sm text-ink-500 text-center py-6">No release notes available yet.</p>';
       return;
     }
     const groepen = new Map();
     notes.forEach((n) => {
-      const v = String(n.versie || 'Overig').trim();
+      const v = String(n.versie || 'Other').trim();
       if (!groepen.has(v)) groepen.set(v, []);
       groepen.get(v).push(n);
     });
@@ -1618,7 +1619,7 @@
         <section>
           <div class="flex items-center gap-2 mb-2.5">
             <span class="num text-sm font-semibold px-2 py-0.5 rounded-md ${v === huidig ? 'bg-ink-950 text-white' : 'bg-ink-800 text-ink-300'}">${esc(v)}</span>
-            ${v === huidig ? '<span class="text-[11px] font-medium text-up">huidige versie</span>' : ''}
+            ${v === huidig ? '<span class="text-[11px] font-medium text-up">current version</span>' : ''}
             <span class="text-xs text-ink-500 ml-auto num">${esc(datums)}</span>
           </div>
           <ul class="space-y-2 border-l border-line pl-3.5">
@@ -1637,18 +1638,18 @@
   releaseModal.addEventListener('click', (e) => { if (e.target === releaseModal) releaseModal.close(); });
 
   // ---------------------------------------------------------------------------
-  // Uitleg-tooltips (hover op desktop, tik op mobiel)
+  // Explanation tooltips (hover on desktop, tap on mobile)
   // ---------------------------------------------------------------------------
   const TIPS = {
-    inleg: 'Het geld dat we in totaal in Bitcoin hebben gestoken, inclusief de kosten bij het kopen.',
-    totaleWaarde: 'De Bitcoin die we nog hebben (tegen de prijs van nu) plus het geld dat we al naar de bank hebben gehaald.',
-    totaleWinst: '"Wat het nu waard is" min "wat we erin hebben gestopt". Groen = winst, rood = verlies. Dit verandert elke dag mee met de prijs.',
-    waardeBtc: 'Wat de Bitcoin die we nu nog hebben waard is als we alles vandaag zouden verkopen.',
-    opgenomenBank: 'Geld dat we al hebben verdiend door een klein beetje Bitcoin met winst te verkopen. Dit staat veilig op de bank.',
-    aantalBtc: 'Hoeveel Bitcoin we hebben. Een deel ligt veilig op de Trezor (een soort digitale kluis), een deel op de beurs.',
-    trezor: 'De Trezor is een klein apparaatje dat werkt als digitale kluis. Bitcoin hierop is offline en extra veilig. Dit deel blijft staan.',
-    bitvavo: 'Het deel dat op de beurs staat. Hiermee kunt u kopen en verkopen.',
-    liveKoers: 'Bitcoin heeft, net als goud, steeds een andere prijs. Dit is wat 1 hele Bitcoin nu kost (koers van Bitvavo, een grote beurs in Europa). De prijs en de grafiek worden elke 30 seconden vanzelf bijgewerkt.',
+    inleg: 'The money we put into Bitcoin in total, including the fees for buying.',
+    totaleWaarde: 'The Bitcoin we still have (at the current price) plus the money we already took to the bank.',
+    totaleWinst: '"What it is worth now" minus "what we put in". Green = profit, red = loss. This changes every day with the price.',
+    waardeBtc: 'What the Bitcoin we still have would be worth if we sold everything today.',
+    opgenomenBank: 'Money we already earned by selling a little Bitcoin at a profit. It is safe in the bank.',
+    aantalBtc: 'How much Bitcoin we have. Part of it is safe on a hardware wallet (a kind of digital vault), part of it is on the exchange.',
+    trezor: 'A hardware wallet is a small device that works as a digital vault. Bitcoin on it is offline and extra safe. This part stays put.',
+    bitvavo: 'The part that is on the exchange. With it you can buy and sell.',
+    liveKoers: 'Like gold, Bitcoin has a price that changes all the time. This is what 1 whole Bitcoin costs now (price from Bitvavo, a large exchange in Europe). The price and the chart update by themselves every 30 seconds.',
   };
 
 
@@ -1690,7 +1691,7 @@
   window.addEventListener('scroll', () => { if (tipAnchor) hideTip(); }, { passive: true });
   window.addEventListener('resize', () => { if (tipAnchor) hideTip(); });
 
-  // Bij een andere schermgrootte de grafieklabels opnieuw schalen
+  // On a different screen size, scale the chart labels again
   let fsHuidig = hasChart ? Chart.defaults.font.size : 13;
   let resizeTimer = null;
   window.addEventListener('resize', () => {
@@ -1706,7 +1707,7 @@
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tipAnchor) hideTip(); });
 
   // ---------------------------------------------------------------------------
-  // UI-status
+  // UI status
   // ---------------------------------------------------------------------------
   function setSync(kind, text) {
     const dot = $('syncDot');
@@ -1718,34 +1719,34 @@
   function hideError() { $('errorBar').classList.add('hidden'); }
 
   // ---------------------------------------------------------------------------
-  // Instellingen-modal
+  // Settings modal
   // ---------------------------------------------------------------------------
   const modal = $('settingsModal');
 
-  /** Gekoppeld: adres en toegangscode niet in beeld (en niet in de velden); anders de velden om zelf in te vullen. */
+  /** Linked: address and access code not shown (and not in the fields); otherwise the fields to fill in yourself. */
   function toonKoppelStand(gekoppeld) {
     $('gekoppeldBox').classList.toggle('hidden', !gekoppeld);
     document.querySelectorAll('.handmatig').forEach((el) => el.classList.toggle('hidden', gekoppeld));
   }
 
-  /** "Wanneer was dit apparaat voor het laatst open?" in gewone woorden. */
+  /** "When was this device last open?" in plain words. */
   function laatstGezien(ms) {
     const min = (Date.now() - ms) / 60000;
-    if (min < 15) return 'nu open';
+    if (min < 15) return 'open now';
     const d = new Date(ms), nu = new Date();
-    const tijd = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+    const tijd = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
     const dagen = Math.round((new Date(nu.toDateString()) - new Date(d.toDateString())) / 86400000);
-    if (dagen <= 0) return 'vandaag ' + tijd;
-    if (dagen === 1) return 'gisteren ' + tijd;
-    return dagen + ' dagen geleden';
+    if (dagen <= 0) return 'today ' + tijd;
+    if (dagen === 1) return 'yesterday ' + tijd;
+    return dagen + ' days ago';
   }
 
   function renderApparaten() {
     const hoofd = isHoofd();
-    $('gekoppeldTitel').textContent = hoofd ? '✅ Dit apparaat is gekoppeld (hoofdapparaat)' : '✅ Dit apparaat is gekoppeld (meekijken)';
+    $('gekoppeldTitel').textContent = hoofd ? '✅ This device is linked (main device)' : '✅ This device is linked (view only)';
     $('gekoppeldUitleg').textContent = hoofd
-      ? 'Alleen dit apparaat kan nieuwe apparaten koppelen en apparaten afsluiten.'
-      : 'Dit apparaat kan meekijken. Werkt het niet meer? Tik onderaan op "Gegevens wissen" en vraag de hoofdgebruiker om een nieuwe koppelcode.';
+      ? 'Only this device can link new devices and disconnect devices.'
+      : 'This device can view. Does it no longer work? Tap "Clear data" at the bottom and ask the main user for a new link code.';
     $('shareBox').classList.toggle('hidden', !hasConfig() || !hoofd);
     const lijst = (state.data && Array.isArray(state.data.apparaten)) ? state.data.apparaten : null;
     $('apparatenBox').classList.toggle('hidden', !lijst || !hasConfig() || !hoofd);
@@ -1755,20 +1756,20 @@
     const dit = lijst.find((x) => x && x.id === eigen) || { id: eigen, naam: apparaatNaam(), hoofd: true };
     const alle = [dit, ...rest];
     const aantal = alle.filter((x) => !x.wacht).length;
-    $('apparatenTitel').textContent = aantal === 1 ? '1 apparaat verbonden' : aantal + ' apparaten verbonden';
+    $('apparatenTitel').textContent = aantal === 1 ? '1 device connected' : aantal + ' devices connected';
     $('apparatenLijst').innerHTML = alle.map((x, i) => {
-      const naam = esc(x.naam || 'Onbekend apparaat').replace(/ · /g, '&nbsp;·&nbsp;');
-      const extra = i === 0 ? ' <span class="uitleg font-normal">(dit apparaat)</span>' : x.hoofd ? ' <span class="uitleg font-normal">(hoofdsleutel)</span>' : '';
-      const wanneer = i === 0 ? 'nu open' : x.wacht ? 'wacht op koppelen (code nog niet gebruikt)' : esc(laatstGezien(Number(x.laatst) || 0));
-      // Alleen apparaten met een eigen sleutel kunnen hier worden afgesloten; andere hoofdapparaten via "Alleen dit apparaat…"
+      const naam = esc(x.naam || 'Unknown device').replace(/ · /g, '&nbsp;·&nbsp;');
+      const extra = i === 0 ? ' <span class="uitleg font-normal">(this device)</span>' : x.hoofd ? ' <span class="uitleg font-normal">(main key)</span>' : '';
+      const wanneer = i === 0 ? 'open now' : x.wacht ? 'waiting to link (code not used yet)' : esc(laatstGezien(Number(x.laatst) || 0));
+      // Only devices with their own key can be disconnected here; other main devices via "Make only this device…"
       const knop = i > 0 && !x.hoofd ? `<button type="button" data-action="afsluiten" data-id="${esc(x.id)}"
-          class="shrink-0 min-h-[40px] px-3 rounded-xl border border-ink-700 text-sm font-semibold hover:bg-ink-900">Afsluiten</button>` : '';
+          class="shrink-0 min-h-[40px] px-3 rounded-xl border border-ink-700 text-sm font-semibold hover:bg-ink-900">Disconnect</button>` : '';
       return `<li class="flex items-center justify-between gap-3">
         <div class="min-w-0"><p class="font-medium">${naam}${extra}</p><p class="uitleg">${wanneer}</p></div>${knop}</li>`;
     }).join('');
   }
 
-  // Twee keer tikken om iets te bevestigen (geen browservenster): eerste tik zet de knop op "Zeker?"
+  // Tap twice to confirm something (no browser dialog): the first tap sets the button to "Sure?"
   function bevestigd(knop, tekst) {
     if (knop.dataset.zeker === '1') return true;
     document.querySelectorAll('[data-zeker="1"]').forEach((b) => { b.dataset.zeker = ''; if (b.dataset.oud) b.textContent = b.dataset.oud; });
@@ -1780,33 +1781,33 @@
   }
 
   async function sluitAf(knop) {
-    if (!bevestigd(knop, 'Zeker? Tik nog eens')) return;
+    if (!bevestigd(knop, 'Sure? Tap again')) return;
     const { url, token } = getConfig();
-    knop.disabled = true; knop.textContent = 'Bezig…';
+    knop.disabled = true; knop.textContent = 'Working…';
     try {
       const d = await fetchData(url, token, { actie: 'afsluiten', id: knop.dataset.id });
       state.bewaardOp = Date.now();
       bewaarStand(d);
       render(d);
       renderApparaten();
-      setTestResult('info', 'Het apparaat is afgesloten. Het kan het dashboard niet meer openen.');
+      setTestResult('info', 'The device has been disconnected. It can no longer open the dashboard.');
     } catch (e) {
-      knop.disabled = false; knop.dataset.zeker = ''; knop.textContent = 'Afsluiten';
+      knop.disabled = false; knop.dataset.zeker = ''; knop.textContent = 'Disconnect';
       setTestResult('error', e.message);
     }
   }
 
   async function alleenDitHoofd(knop) {
-    if (!bevestigd(knop, 'Zeker? Tik nog eens')) return;
+    if (!bevestigd(knop, 'Sure? Tap again')) return;
     const { url, token } = getConfig();
     knop.disabled = true;
     try {
       const d = await fetchData(url, token, { actie: 'alleenhoofd' }, { ruw: true });
-      if (d.error || !/^[a-f0-9]{64}$/.test(d.token || '')) throw new Error(d.error || 'Het lukte niet.');
+      if (d.error || !/^[a-f0-9]{64}$/.test(d.token || '')) throw new Error(d.error || 'That did not work.');
       store.set(LS_TOKEN, d.token);
-      if (getConfig().token !== d.token) throw new Error('Dit apparaat kon de nieuwe code niet bewaren. Maak in de sheet een nieuwe toegangscode (menu BitCheck → Nieuwe toegangscode).');
+      if (getConfig().token !== d.token) throw new Error('This device could not save the new code. Create a new access code in the sheet (menu BitCheck → Create new access code…).');
       state.bewaardOp = Date.now();
-      setTestResult('info', 'Klaar: alleen dit apparaat is nu hoofdapparaat. Andere apparaten met de oude toegangscode werken niet meer; koppel ze opnieuw met "Nieuw apparaat koppelen (code)".');
+      setTestResult('info', 'Done: only this device is now the main device. Other devices with the old access code no longer work; link them again with "Link a new device (code)".');
       load({ silent: true });
     } catch (e) {
       setTestResult('error', e.message);
@@ -1823,7 +1824,7 @@
     $('apiTokenInput').value = token;
     $('apiTokenInput').type = 'password';
     setTestResult(null);
-    // Zonder configuratie kan de modal niet weggeklikt worden
+    // Without a configuration the modal cannot be dismissed
     $('closeSettingsBtn').classList.toggle('hidden', force && !state.data);
     modal.dataset.force = force && !state.data ? '1' : '';
     renderStorageHint();
@@ -1853,8 +1854,8 @@
   }
 
   function checkForm({ url, token }) {
-    if (!url || !token) { setTestResult('error', 'Vul zowel de URL als de token in.'); return false; }
-    if (!isValidApiUrl(url)) { setTestResult('error', 'De URL moet een Google Apps Script-adres zijn (https://script.google.com/…).'); return false; }
+    if (!url || !token) { setTestResult('error', 'Fill in both the URL and the token.'); return false; }
+    if (!isValidApiUrl(url)) { setTestResult('error', 'The URL must be a Google Apps Script address (https://script.google.com/…).'); return false; }
     return true;
   }
 
@@ -1862,15 +1863,15 @@
     const f = readForm();
     if (!checkForm(f)) return;
     const btn = $('testBtn');
-    btn.disabled = true; btn.textContent = 'Testen…';
-    setTestResult('info', 'Verbinding testen…');
+    btn.disabled = true; btn.textContent = 'Testing…';
+    setTestResult('info', 'Testing the connection…');
     try {
       const d = await fetchData(f.url, f.token);
-      setTestResult('ok', `✓ Verbonden — totale waarde ${eur(d.overzicht.totaleWaarde)}, ${d.historie.length} historiepunten.`);
+      setTestResult('ok', `✓ Connected — total value ${eur(d.overzicht.totaleWaarde)}, ${d.historie.length} history points.`);
     } catch (e) {
       setTestResult('error', e.message);
     } finally {
-      btn.disabled = false; btn.textContent = 'Test verbinding';
+      btn.disabled = false; btn.textContent = 'Test connection';
     }
   }
 
@@ -1879,15 +1880,15 @@
     if (!checkForm(f)) return;
     store.set(LS_URL, f.url);
     store.set(LS_TOKEN, f.token);
-    // Controleren of het apparaat het echt heeft onthouden
+    // Check that the device really remembered it
     const c = getConfig();
     if (c.url !== f.url || c.token !== f.token) {
-      setTestResult('error', 'Dit apparaat kan de gegevens niet bewaren. ' + opslagUitleg());
+      setTestResult('error', 'This device cannot save the data. ' + opslagUitleg());
       return;
     }
-    try { navigator.storage?.persist?.(); } catch { /* niet ondersteund */ }
+    try { navigator.storage?.persist?.(); } catch { /* not supported */ }
     modal.dataset.force = '';
-    $('apiUrlInput').value = ''; // niet in het venster laten staan: alleen bewaard in deze browser
+    $('apiUrlInput').value = ''; // do not leave it in the window: only stored in this browser
     $('apiTokenInput').value = '';
     closeSettings();
     load();
@@ -1895,7 +1896,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Opslag controleren
+  // Check storage
   // ---------------------------------------------------------------------------
   function opslagWerkt() {
     try {
@@ -1909,20 +1910,20 @@
   const isAppBrowser = () => /FBAN|FBAV|Instagram|GSA\/|Line\/|LinkedInApp|Twitter|Snapchat/i.test(navigator.userAgent);
 
   function opslagUitleg() {
-    return 'Mogelijke oorzaak: een privé-tabblad, "Blokkeer alle cookies" staat aan (Instellingen → Safari), of de pagina is geopend in de browser van een andere app. Open het dashboard in gewoon Safari of Chrome.';
+    return 'Possible cause: a private tab, "Block All Cookies" is on (Settings → Safari), or the page was opened in another app\'s browser. Open the dashboard in regular Safari or Chrome.';
   }
 
   function renderStorageHint() {
     const el = $('storageHint');
     let tekst = '', soort = '';
     if (!opslagWerkt()) {
-      soort = 'error'; tekst = '⚠️ Deze browser bewaart niets, dus u moet het elke keer opnieuw invullen. ' + opslagUitleg();
+      soort = 'error'; tekst = '⚠️ This browser does not save anything, so you have to fill it in again every time. ' + opslagUitleg();
     } else if (!hasConfig() && isAppBrowser()) {
-      soort = 'error'; tekst = '⚠️ Deze pagina is geopend in de browser van een andere app. Die vergeet alles na het sluiten. Open het dashboard in Safari of Chrome.';
+      soort = 'error'; tekst = '⚠️ This page was opened in another app\'s browser. That forgets everything after closing. Open the dashboard in Safari or Chrome.';
     } else if (!hasConfig() && /iPhone|iPad|iPod/i.test(navigator.userAgent) && !isBeginschermApp()) {
-      soort = 'info'; tekst = 'ℹ️ Is de adresbalk van Safari donker (privé-tabblad)? Dan vergeet Safari deze gegevens telkens. Open het dashboard in een gewoon tabblad: tik op het tabbladen-knopje en kies "Tabbladen" in plaats van "Privé".';
+      soort = 'info'; tekst = 'ℹ️ Is Safari\'s address bar dark (private tab)? Then Safari forgets this data every time. Open the dashboard in a regular tab: tap the tabs button and choose "Tabs" instead of "Private".';
     } else if (!hasConfig() && isBeginschermApp()) {
-      soort = 'info'; tekst = 'ℹ️ U gebruikt de app op het beginscherm. Die heeft een eigen geheugen, los van Safari. Verbind hier dus één keer, daarna onthoudt de app het.';
+      soort = 'info'; tekst = 'ℹ️ You are using the app on the home screen. It has its own memory, separate from Safari. So link here once, after that the app remembers it.';
     }
     el.classList.toggle('hidden', !tekst);
     el.className = 'text-sm rounded-xl px-3.5 py-3 mb-4 ' + (tekst ? '' : 'hidden ') + (soort === 'error' ? 'bg-rose-50 border border-down/30 text-rose-800' : 'bg-ink-800 border border-ink-700 text-ink-300');
@@ -1930,14 +1931,14 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Koppelcode (6 cijfers, 5 minuten geldig, eenmalig)
+  // Link code (6 digits, valid for 5 minutes, single use)
   // ---------------------------------------------------------------------------
   let codeTimer = null;
   async function koppelApi(body) {
     const r = await fetch('/api/koppel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
     let d = {};
-    try { d = await r.json(); } catch { /* geen json */ }
-    if (!r.ok) throw new Error(d.error || 'De koppeldienst is niet bereikbaar.');
+    try { d = await r.json(); } catch { /* no json */ }
+    if (!r.ok) throw new Error(d.error || 'The link service cannot be reached.');
     return d;
   }
 
@@ -1947,10 +1948,10 @@
     const btn = $('makeCodeBtn');
     btn.disabled = true;
     try {
-      // Eigen sleutel voor het nieuwe apparaat (alleen het hoofdapparaat mag dat vragen); de hoofdsleutel
-      // zelf gaat nooit naar een ander apparaat.
+      // Own key for the new device (only the main device may ask for that); the main key
+      // itself never goes to another device.
       const n = await fetchData(url, token, { actie: 'nieuwapparaat' }, { ruw: true });
-      if (n.error || !n.sleutel || !n.apparaat) throw new Error(n.error || 'Het lukte niet om een nieuwe sleutel te maken.');
+      if (n.error || !n.sleutel || !n.apparaat) throw new Error(n.error || 'Could not create a new key.');
       const d = await koppelApi({ actie: 'maak', url, token: n.sleutel, apparaat: n.apparaat });
       $('codeValue').textContent = d.code.slice(0, 3) + ' ' + d.code.slice(3);
       $('codeBox').classList.remove('hidden');
@@ -1960,7 +1961,7 @@
       clearInterval(codeTimer);
       const tik = () => {
         const s = Math.max(0, Math.round((eind - Date.now()) / 1000));
-        $('codeTimer').textContent = s ? `Nog ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} geldig. De code werkt maar één keer.` : 'Deze code is verlopen.';
+        $('codeTimer').textContent = s ? `Valid for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} more. The code works only once.` : 'This code has expired.';
         if (!s) { clearInterval(codeTimer); setTimeout(hideCode, 3000); }
       };
       tik();
@@ -1980,13 +1981,13 @@
 
   async function redeemCode() {
     const code = $('koppelInput').value.replace(/\D/g, '');
-    if (code.length !== 6) { setTestResult('error', 'Een koppelcode bestaat uit 6 cijfers.'); return; }
+    if (code.length !== 6) { setTestResult('error', 'A link code has 6 digits.'); return; }
     const btn = $('redeemBtn');
-    btn.disabled = true; btn.textContent = 'Bezig…';
+    btn.disabled = true; btn.textContent = 'Working…';
     try {
       const d = await koppelApi({ actie: 'haal', code });
-      if (!d.url || !d.token || !isValidApiUrl(d.url)) throw new Error('Ongeldige gegevens ontvangen.');
-      // Eigen sleutel hoort bij een vast apparaatnummer: dat nummer overnemen
+      if (!d.url || !d.token || !isValidApiUrl(d.url)) throw new Error('Invalid data received.');
+      // An own key belongs to a fixed device number: take over that number
       if (/^[a-z0-9]{16}$/.test(d.apparaat || '')) { store.set(LS_APPARAAT, d.apparaat); apparaatIdCache = d.apparaat; }
       $('apiUrlInput').value = d.url;
       $('apiTokenInput').value = d.token;
@@ -1995,18 +1996,18 @@
     } catch (e) {
       setTestResult('error', e.message);
     } finally {
-      btn.disabled = false; btn.textContent = 'Koppelen';
+      btn.disabled = false; btn.textContent = 'Link';
     }
   }
 
   function resetSettings() {
-    // Geen verbinding meer: niet elke minuut opnieuw proberen (dat zou het venster leegmaken terwijl
-    // iemand iets invult), en een ophaalronde die nog bezig was, moet zijn antwoord weggooien.
+    // No connection any more: do not retry every minute (that would clear the window while
+    // someone is filling it in), and a fetch round that was still running must discard its answer.
     clearInterval(state.timer);
     state.bewaardOp = Date.now();
-    // Dit apparaat afmelden in de lijst met verbonden apparaten (lukt het niet, dan valt het na 30 dagen af)
+    // Sign this device out of the list of connected devices (if that fails, it drops off after 30 days)
     const oud = getConfig();
-    if (oud.url && oud.token) fetchData(oud.url, oud.token, { actie: 'afmelden' }).catch(() => { /* antwoord heeft geen overzicht: verwacht */ });
+    if (oud.url && oud.token) fetchData(oud.url, oud.token, { actie: 'afmelden' }).catch(() => { /* answer has no overzicht: expected */ });
     store.del(LS_URL);
     store.del(LS_TOKEN);
     [LS_STAND, LS_KOERS, LS_GRAFIEK, LS_KJ_GRAFIEK].forEach((k) => store.del(k));
@@ -2017,11 +2018,11 @@
     $('apiTokenInput').value = '';
     toonKoppelStand(false);
     $('apparatenBox').classList.add('hidden');
-    setSync('none', 'Niet verbonden');
-    setTestResult('info', 'Gegevens verwijderd van dit apparaat.');
+    setSync('none', 'Not connected');
+    setTestResult('info', 'Data removed from this device.');
     $('closeSettingsBtn').classList.add('hidden');
     $('shareBox').classList.add('hidden');
-    $('pasteBox').classList.remove('hidden'); // meteen opnieuw kunnen koppelen met een koppelcode
+    $('pasteBox').classList.remove('hidden'); // be able to link again right away with a link code
     modal.dataset.force = '1';
   }
 
@@ -2079,12 +2080,12 @@
     if (document.hidden) { wsStop(); return; }
     if (state.data) { load({ silent: true }); tickPrice(); }
     if (live.started) { ws.retry = 0; wsStart(); }
-    schermBijwerken(); // het scherm-slot vervalt vanzelf als de pagina verborgen was
+    schermBijwerken(); // the screen lock lapses by itself when the page was hidden
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && kijk.open) sluitKijk(); });
 
   // ---------------------------------------------------------------------------
-  // Donkere modus. tw-config.js zet de klasse al vóór het tekenen; hier alleen wisselen.
+  // Dark mode. tw-config.js already sets the class before drawing; here we only switch.
   // ---------------------------------------------------------------------------
   const LS_THEMA = 'btcdash.thema';
   const systeemDonker = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -2101,14 +2102,14 @@
     tekenKijkGrafiek(false);
   }
 
-  /** keuze: 'licht' | 'donker' | 'auto' (= zoals het apparaat) */
+  /** keuze: 'licht' (light) | 'donker' (dark) | 'auto' (= like the device) */
   function kiesThema(keuze) {
     if (keuze === 'licht' || keuze === 'donker') store.set(LS_THEMA, keuze); else store.del(LS_THEMA);
     zetThema(keuze === 'donker' || (keuze === 'auto' && !!systeemDonker?.matches));
   }
 
   // ---------------------------------------------------------------------------
-  // Tekstgrootte (tw-config.js zet de klasse al vóór het tekenen)
+  // Text size (tw-config.js already sets the class before drawing)
   // ---------------------------------------------------------------------------
   const LS_TEKST = 'btcdash.tekst';
   function kiesTekst(keuze) {
@@ -2123,7 +2124,7 @@
     tekenKijkGrafiek(false);
   }
 
-  // Paneel "Aa": tekstgrootte en kleuren
+  // "Aa" panel: text size and colours
   function weergaveKnoppen() {
     const thema = store.get(LS_THEMA) || 'auto';
     const tekst = store.get(LS_TEKST) || 'normaal';
@@ -2132,7 +2133,7 @@
   }
   function weergavePaneel(open) {
     const p = $('weergavePanel');
-    // Op de telefoon staat het paneel los (fixed) net onder de knop; de kop kan twee regels hoog zijn.
+    // On a phone the panel is separate (fixed) just below the button; the header can be two lines high.
     p.style.top = open && window.innerWidth < 640 ? `${Math.round($('weergaveBtn').getBoundingClientRect().bottom + 8)}px` : '';
     p.classList.toggle('hidden', !open);
     $('weergaveBtn').setAttribute('aria-expanded', String(open));
@@ -2159,29 +2160,29 @@
   // Start
   // ---------------------------------------------------------------------------
   function init() {
-    store.del('btcdash.jaardoel'); // jaardoel is van de website gehaald (staat alleen nog in het script)
+    store.del('btcdash.jaardoel'); // the yearly goal was removed from the website (now only in the script)
     const opnieuwKoppelen = ruimPincodeOp();
     consumeUrlParams();
     if (!hasConfig()) {
-      setSync('none', 'Niet verbonden');
+      setSync('none', 'Not connected');
       openSettings(true);
-      if (opnieuwKoppelen) setTestResult('info', 'De pincode bestaat niet meer. Koppel dit apparaat daarom één keer opnieuw: met een koppelcode vanaf een apparaat dat al werkt.');
+      if (opnieuwKoppelen) setTestResult('info', 'The PIN code no longer exists. So link this device again once: with a link code from a device that already works.');
       return;
     }
-    // Meteen de laatst bekende stand tonen; load() werkt hem daarna bij.
+    // Show the last known state right away; load() updates it afterwards.
     const k = leesJson(LS_KOERS);
     if (k && isNum(k.price) && Date.now() - k.at < 7 * 86400000) {
       live.price = k.price; live.at = k.at; live.open24 = k.open24;
-      $('liveTime').textContent = 'laatste prijs · ' + new Date(k.at).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+      $('liveTime').textContent = 'last price · ' + new Date(k.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
     }
     const s = leesStand();
-    if (s) { render(s.data); state.standVan = s.opgehaald; setSync('none', 'Bijwerken…'); }
+    if (s) { render(s.data); state.standVan = s.opgehaald; setSync('none', 'Updating…'); }
     if (navigator.onLine === false && s) toonOffline();
     load();
     startAutoRefresh();
-    startLive(); // openbare koers ook als het script (even) niet bereikbaar is
+    startLive(); // public price even when the script is (briefly) unreachable
     schermBijwerken();
-    if (store.get(LS_KIJK) === '1') openKijk(); // tablet blijft na herladen in de kijkstand
+    if (store.get(LS_KIJK) === '1') openKijk(); // a tablet stays in the big view after reloading
   }
 
   window.addEventListener('online', () => {
@@ -2189,11 +2190,11 @@
     load({ silent: true });
     if (live.started) { tickPrice(); ws.retry = 0; wsStart(); loadPriceChart(); }
   });
-  window.addEventListener('offline', () => { if (state.data) { toonOffline(); setSync('error', 'Geen internet: laatst bekende stand'); } });
+  window.addEventListener('offline', () => { if (state.data) { toonOffline(); setSync('error', 'No internet: last known state'); } });
 
-  // Service worker: het dashboard opent ook zonder internet (zie sw.js).
+  // Service worker: the dashboard also opens without internet (see sw.js).
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* niet erg: dan alleen online */ });
+    navigator.serviceWorker.register('sw.js').catch(() => { /* not a problem: then online only */ });
   }
 
   init();

@@ -15,10 +15,10 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: aanbieder
+    id: exchange
     attributes:
-      label: Exchange adapter (AANBIEDER)
-      options: [bitvavo, handmatig, other / own adapter]
+      label: Exchange adapter (EXCHANGE)
+      options: [bitvavo, manual, other / own adapter]
     validations:
       required: true
   - type: dropdown

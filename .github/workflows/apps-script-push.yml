@@ -1,6 +1,6 @@
-# git -> Apps Script: bij een wijziging in apps-script/ de code naar Google sturen
-# en de web-app (dashboard-API) een nieuwe versie geven. De URL blijft hetzelfde.
-name: Apps Script bijwerken
+# git -> Apps Script: on a change in apps-script/ send the code to Google
+# and give the web app (dashboard API) a new version. The URL stays the same.
+name: Update Apps Script
 
 on:
   push:
@@ -19,37 +19,37 @@ jobs:
     env:
       HEEFT_LOGIN: ${{ secrets.CLASPRC_JSON != '' && vars.APPS_SCRIPT_ID != '' }}
     steps:
-      - name: Inloggegevens aanwezig?
+      - name: Credentials present?
         if: env.HEEFT_LOGIN != 'true'
-        run: echo "::warning::Secret CLASPRC_JSON of variabele APPS_SCRIPT_ID ontbreekt; Apps Script-sync overgeslagen (optioneel, zie README)."
+        run: echo "::warning::Secret CLASPRC_JSON or variable APPS_SCRIPT_ID is missing; Apps Script sync skipped (optional, see README)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HEEFT_LOGIN == 'true'
         with:
-          fetch-depth: 0 # hele geschiedenis: nodig om de online code met eerdere versies te vergelijken
+          fetch-depth: 0 # full history: needed to compare the online code with earlier versions
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.HEEFT_LOGIN == 'true'
         with:
           node-version: 24
-      - name: Tests (zakgeld-berekening en seintje-mails)
+      - name: Tests
         if: env.HEEFT_LOGIN == 'true'
         run: |
           node --test tests/*.test.mjs
           node -e "const fs=require('fs');const p=require('path');const gs=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?gs(p.join(d,e.name)):e.name.endsWith('.gs')?[p.join(d,e.name)]:[]);for (const f of gs('apps-script')) new Function(fs.readFileSync(f,'utf8'))"
       - run: npm install -g @google/clasp@2.4.2
         if: env.HEEFT_LOGIN == 'true'
-      - name: Inloggegevens klaarzetten
+      - name: Prepare credentials
         if: env.HEEFT_LOGIN == 'true'
         env:
           CLASPRC: ${{ secrets.CLASPRC_JSON }}
           SCRIPT_ID: ${{ vars.APPS_SCRIPT_ID }}
         run: |
-          test -n "$CLASPRC" || { echo "Secret CLASPRC_JSON ontbreekt"; exit 1; }
+          test -n "$CLASPRC" || { echo "Secret CLASPRC_JSON is missing"; exit 1; }
           printf '%s' "$CLASPRC" > ~/.clasprc.json
           printf '{"scriptId":"%s","rootDir":".","fileExtension":"gs"}' "$SCRIPT_ID" > apps-script/.clasp.json
-          test -f apps-script/appsscript.json || { echo "::error::apps-script/appsscript.json ontbreekt. Haal hem eerst op met: cd apps-script && npx @google/clasp@2.4.2 pull"; exit 1; }
-      # Staat er online iets dat nergens in git staat (bewerkt in de online editor), dan stoppen:
-      # clasp push --force zou het anders zonder melding overschrijven.
-      - name: Online wijzigingen niet overschrijven
+          test -f apps-script/appsscript.json || { echo "::error::apps-script/appsscript.json is missing. Fetch it first with: cd apps-script && npx @google/clasp@2.4.2 pull"; exit 1; }
+      # If something online is nowhere in git (edited in the online editor), stop:
+      # clasp push --force would otherwise overwrite it silently.
+      - name: Do not overwrite online changes
         if: env.HEEFT_LOGIN == 'true'
         run: |
           live=$(mktemp -d)
@@ -59,20 +59,20 @@ jobs:
             f=$(basename "$pad")
             h=$(git hash-object "$pad")
             if ! git log --format=%H -- "apps-script/$f" | while read -r c; do git rev-parse -q --verify "$c:apps-script/$f"; done | grep -qx "$h"; then
-              echo "::error::Online staat in $f een wijziging die niet in git staat (bewerkt in de online editor). Start eerst de workflow 'Apps Script ophalen', haal die commit binnen en push daarna opnieuw."
+              echo "::error::$f online has a change that is not in git (edited in the online editor). First run the workflow 'Fetch Apps Script', pull that commit and push again."
               exit 1
             fi
           done
-          echo "Online code staat in git; veilig om te overschrijven."
-      - name: Code naar Apps Script
+          echo "Online code is in git; safe to overwrite."
+      - name: Push code to Apps Script
         if: env.HEEFT_LOGIN == 'true'
         working-directory: apps-script
         run: clasp push --force
-      - name: Nieuwe versie van de web-app
+      - name: New web app version
         if: env.HEEFT_LOGIN == 'true'
         working-directory: apps-script
         env:
           DEPLOY_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
         run: |
-          test -n "$DEPLOY_ID" || { echo "Secret APPS_SCRIPT_DEPLOYMENT_ID ontbreekt"; exit 1; }
+          test -n "$DEPLOY_ID" || { echo "Secret APPS_SCRIPT_DEPLOYMENT_ID is missing"; exit 1; }
           clasp deploy --deploymentId "$DEPLOY_ID" --description "Automatisch vanuit GitHub ${GITHUB_SHA::7}"

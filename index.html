@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="nl" class="h-full">
+<html lang="en" class="h-full">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>BitCheck</title>
-  <meta name="description" content="Persoonlijk Bitcoin overzicht" />
+  <meta name="description" content="Personal Bitcoin overview" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#eef1ee" />
@@ -26,12 +26,12 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous"></script>
 
   <style>
-    /* Kleuren als "R G B" (Tailwind en de grafieken lezen ze). html.donker zet ze om. */
+    /* Colours as "R G B" (Tailwind and the charts read them). html.donker (dark) switches them. */
     :root {
       --wit: 255 255 255; --ink-950: 17 22 20; --ink-900: 246 247 246; --ink-850: 243 245 243; --ink-800: 238 241 238;
       --ink-700: 217 223 219; --ink-500: 107 115 110; --ink-400: 79 87 82; --ink-300: 47 54 50;
       --up: 21 128 61; --down: 190 18 60; --warn: 180 83 9; --line: 228 232 229; --tip-rand: 154 162 157;
-      --btc: 234 88 12; /* bitcoin-oranje voor de naam (donkerder in licht: leesbaar op wit) */
+      --btc: 234 88 12; /* bitcoin orange for the name (darker in light mode: readable on white) */
       color-scheme: light;
     }
     html.donker {
@@ -41,7 +41,7 @@
       --btc: 247 147 26;
       color-scheme: dark;
     }
-    /* Lichte gekleurde vlakken (meldingen, plus/min-band) in de donkere modus */
+    /* Light coloured areas (messages, profit/loss band) in dark mode */
     html.donker .bg-green-50 { background-color: rgb(74 222 128 / .10); }
     html.donker .bg-green-100 { background-color: rgb(74 222 128 / .18); }
     html.donker .bg-rose-50 { background-color: rgb(251 113 133 / .10); }
@@ -50,7 +50,7 @@
     html.donker .text-rose-500 { color: #fb7185; }
     html.donker .text-amber-900 { color: #fcd34d; }
     html.donker .text-green-800 { color: #86efac; }
-    /* Tekstgrootte: alles is in rem, dus de basisgrootte maal --schaal vergroot de hele pagina. */
+    /* Text size: everything is in rem, so the base size times --schaal enlarges the whole page. */
     html { --schaal: 1; }
     html.tekst-groter { --schaal: 1.15; }
     html.tekst-grootst { --schaal: 1.3; }
@@ -87,17 +87,17 @@
     details > summary { list-style:none; } details > summary::-webkit-details-marker { display:none; }
     details[open] > summary .chev { transform: rotate(180deg); }
     .rij { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; column-gap:1rem; row-gap:.25rem; padding: .85rem 0; border-bottom: 1px solid rgb(var(--line)); }
-    /* Past het bedrag niet meer naast de tekst (grote letters, smal scherm), dan komt het eronder, rechts uitgelijnd. */
+    /* If the amount no longer fits next to the text (large letters, narrow screen), it moves below, right-aligned. */
     .rij > :first-child { flex: 1 1 9rem; }
     .rij > :last-child:not(:first-child) { margin-left: auto; }
     .rij:last-child { border-bottom: 0; }
-      /* Kijkstand met een melding bovenaan: op brede schermen de grote cijfers iets kleiner, zodat alles zonder scrollen past */
+      /* Big view with a message at the top: on wide screens the big numbers a bit smaller, so everything fits without scrolling */
     @media (min-width: 1024px) {
       #kijkstand.met-alert #kjKoers { font-size: clamp(3rem, 5.2vw, 6.5rem); }
       #kijkstand.met-alert #kjZin { font-size: clamp(1.6rem, 2.5vw, 2.6rem); }
       #kijkstand.met-alert #kjStand { padding-top: 1rem; padding-bottom: 1rem; }
     }
-    /* Schuif voor het zakgeld-bedrag: groot genoeg om met een vinger te bedienen */
+    /* Slider for the pocket-money amount: big enough to use with a finger */
     .schuif { -webkit-appearance: none; appearance: none; height: 2.75rem; background: transparent; cursor: pointer; }
     .schuif::-webkit-slider-runnable-track { height: .5rem; border-radius: 999px; background: rgb(var(--ink-700)); }
     .schuif::-moz-range-track { height: .5rem; border-radius: 999px; background: rgb(var(--ink-700)); }
@@ -105,14 +105,14 @@
     .schuif::-moz-range-thumb { width: 1.9rem; height: 1.9rem; border-radius: 999px; background: rgb(var(--up)); border: 3px solid rgb(var(--wit)); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
     .schuif:focus-visible { outline: 3px solid rgb(var(--up) / .5); outline-offset: 2px; border-radius: 999px; }
 </style>
-  <!-- Tailwind, zelf gebouwd (npm run css): geen script van een ander op de pagina. Na de <style> zoals de oude Play-CDN. -->
+  <!-- Tailwind, built locally (npm run css): no third-party script on the page. After the <style> like the old Play CDN. -->
   <link rel="stylesheet" href="tw.css" />
 </head>
 
 <body class="min-h-full font-sans text-ink-950 antialiased">
   <div class="max-w-2xl lg:max-w-7xl 2xl:max-w-[1760px] min-[2200px]:max-w-[2000px] mx-auto px-3 sm:px-5 lg:px-8 2xl:px-12 py-4 sm:py-8 space-y-4 sm:space-y-5">
 
-    <!-- Kop -->
+    <!-- Header -->
     <header class="flex flex-wrap items-center justify-between gap-x-3 gap-y-3 px-1">
       <div class="flex items-center gap-3 min-w-0 flex-[1_1_9rem]">
         <img src="icon.svg" alt="" width="44" height="44" class="w-11 h-11 shrink-0" />
@@ -120,182 +120,182 @@
           <h1 class="font-logo text-2xl font-bold tracking-tight leading-none mb-1" aria-label="BitCheck">Bit<span class="text-btc">Check</span></h1>
           <p id="syncStatus" class="flex items-center gap-1.5 text-sm text-ink-400 truncate">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-ink-500 shrink-0"></span>
-            <span id="syncText" class="truncate">Niet verbonden</span>
+            <span id="syncText" class="truncate">Not connected</span>
           </p>
         </div>
       </div>
       <div class="flex items-center gap-2 ml-auto">
         <div class="sm:relative">
           <button id="weergaveBtn" type="button" data-action="toggle-weergave" aria-haspopup="true" aria-expanded="false" aria-controls="weergavePanel"
-            aria-label="Weergave: tekstgrootte en kleuren" title="Tekstgrootte en kleuren"
+            aria-label="Display: text size and colours" title="Text size and colours"
             class="h-11 min-w-[2.75rem] px-3 rounded-xl border border-ink-700 bg-white hover:bg-ink-900 flex items-center justify-center shadow-sm transition font-bold text-lg leading-none">Aa</button>
-          <div id="weergavePanel" class="hidden fixed left-3 right-3 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 z-40 card p-4 space-y-4" role="dialog" aria-label="Weergave">
+          <div id="weergavePanel" class="hidden fixed left-3 right-3 top-20 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 z-40 card p-4 space-y-4" role="dialog" aria-label="Display">
             <div>
-              <p class="font-semibold">Tekstgrootte</p>
-              <div class="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="Tekstgrootte">
-                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold" data-tekst="normaal"><span class="block text-base leading-none">A</span><span class="block text-xs mt-1">Normaal</span></button>
-                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold" data-tekst="groter"><span class="block text-xl leading-none">A</span><span class="block text-xs mt-1">Groter</span></button>
-                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold" data-tekst="grootst"><span class="block text-2xl leading-none">A</span><span class="block text-xs mt-1">Grootst</span></button>
+              <p class="font-semibold">Text size</p>
+              <div class="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="Text size">
+                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold" data-tekst="normaal"><span class="block text-base leading-none">A</span><span class="block text-xs mt-1">Normal</span></button>
+                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold" data-tekst="groter"><span class="block text-xl leading-none">A</span><span class="block text-xs mt-1">Larger</span></button>
+                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold" data-tekst="grootst"><span class="block text-2xl leading-none">A</span><span class="block text-xs mt-1">Largest</span></button>
               </div>
             </div>
             <div>
-              <p class="font-semibold">Kleuren</p>
-              <div class="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="Kleuren">
-                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold text-sm" data-thema="licht"><span class="block text-lg leading-none">☀️</span>Licht</button>
-                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold text-sm" data-thema="donker"><span class="block text-lg leading-none">🌙</span>Donker</button>
-                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold text-sm leading-tight" data-thema="auto"><span class="block text-lg leading-none">📱</span>Zoals apparaat</button>
+              <p class="font-semibold">Colours</p>
+              <div class="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="Colours">
+                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold text-sm" data-thema="licht"><span class="block text-lg leading-none">☀️</span>Light</button>
+                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold text-sm" data-thema="donker"><span class="block text-lg leading-none">🌙</span>Dark</button>
+                <button type="button" class="kies-btn min-h-[3.5rem] rounded-xl border border-ink-700 bg-white font-semibold text-sm leading-tight" data-thema="auto"><span class="block text-lg leading-none">📱</span>Like device</button>
               </div>
             </div>
           </div>
         </div>
-        <button type="button" data-action="open-kijk" aria-label="Kijkstand: alleen de prijs, groot in beeld"
+        <button type="button" data-action="open-kijk" aria-label="Big view: only the price, large on screen"
           class="h-11 px-4 rounded-xl border border-ink-700 bg-white hover:bg-ink-900 flex items-center gap-2 font-semibold shadow-sm transition">
           <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-          <span class="hidden sm:inline">Kijkstand</span>
+          <span class="hidden sm:inline">Big view</span>
         </button>
-        <button id="refreshBtn" type="button" data-action="refresh" aria-label="Opnieuw ophalen"
+        <button id="refreshBtn" type="button" data-action="refresh" aria-label="Fetch again"
           class="h-11 px-4 rounded-xl border border-ink-700 bg-white hover:bg-ink-900 flex items-center gap-2 font-semibold shadow-sm transition">
           <svg id="refreshIcon" viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-          <span class="hidden sm:inline">Ververs</span>
+          <span class="hidden sm:inline">Refresh</span>
         </button>
-        <button type="button" data-action="open-settings" aria-label="Instellingen"
+        <button type="button" data-action="open-settings" aria-label="Settings"
           class="w-11 h-11 rounded-xl border border-ink-700 bg-white hover:bg-ink-900 flex items-center justify-center shadow-sm transition">
           <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
       </div>
     </header>
 
-    <!-- Foutmelding -->
+    <!-- Error message -->
     <div id="errorBar" class="hidden rounded-xl border-2 border-down/40 bg-rose-50 text-rose-800 px-4 py-3.5 flex items-start justify-between gap-3">
       <span id="errorText"></span>
-      <button type="button" data-action="dismiss-error" class="text-rose-500 hover:text-rose-800 text-lg leading-none" aria-label="Sluiten">✕</button>
+      <button type="button" data-action="dismiss-error" class="text-rose-500 hover:text-rose-800 text-lg leading-none" aria-label="Close">✕</button>
     </div>
 
-    <!-- Waarschuwing: gegevens zijn oud -->
+    <!-- Warning: data is old -->
     <div id="staleBar" class="hidden rounded-xl border-2 border-warn/50 bg-amber-50 text-amber-900 px-4 py-3.5" role="status"></div>
 
-    <!-- Geen internet: laatst bekende stand -->
+    <!-- No internet: last known state -->
     <div id="offlineBar" class="hidden rounded-xl border-2 border-ink-700 bg-ink-900 px-4 py-3.5" role="status"></div>
 
     <main class="flex flex-col gap-4 sm:gap-5 lg:grid lg:grid-cols-12 lg:items-start">
-      <!-- Linkerkolom (laptop/pc): overzicht en opdrachten. Op de telefoon lost deze kolom op (display: contents). -->
+      <!-- Left column (laptop/pc): overview and actions. On the phone this column dissolves (display: contents). -->
       <div class="contents lg:flex lg:flex-col lg:gap-5 lg:col-span-5">
-        <!-- 1. Hoe staat het ervoor? -->
+        <!-- 1. How are we doing? -->
         <section class="order-1 lg:order-none card overflow-hidden">
           <div id="statusBand" class="px-5 sm:px-7 py-6 bg-ink-850 border-b border-line">
-            <p class="text-ink-400 font-medium">Hoe staat het ervoor?</p>
-            <p id="statusZin" class="text-[1.7rem] sm:text-[2rem] leading-tight font-bold mt-1 skeleton inline-block">We staan € 000 in de plus</p>
+            <p class="text-ink-400 font-medium">How are we doing?</p>
+            <p id="statusZin" class="text-[1.7rem] sm:text-[2rem] leading-tight font-bold mt-1 skeleton inline-block">We are € 000 in profit</p>
             <p id="statusSub" class="text-lg mt-1.5 uitleg"></p>
           </div>
           <div class="px-5 sm:px-7 py-2">
             <div class="rij">
-              <span class="flex items-center text-ink-300">Wat we erin hebben gestopt<button type="button" class="tip" data-tip="inleg" aria-label="Uitleg">i</button></span>
+              <span class="flex items-center text-ink-300">What we put in<button type="button" class="tip" data-tip="inleg" aria-label="Explanation">i</button></span>
               <span id="inleg" class="num text-xl font-semibold whitespace-nowrap">—</span>
             </div>
             <div class="rij">
-              <span class="flex items-center text-ink-300">Wat het nu waard is<button type="button" class="tip" data-tip="totaleWaarde" aria-label="Uitleg">i</button></span>
+              <span class="flex items-center text-ink-300">What it is worth now<button type="button" class="tip" data-tip="totaleWaarde" aria-label="Explanation">i</button></span>
               <span id="totaleWaarde" class="num text-xl font-semibold whitespace-nowrap">—</span>
             </div>
             <div class="rij">
-              <span class="flex items-center text-ink-300">Verschil<button type="button" class="tip" data-tip="totaleWinst" aria-label="Uitleg">i</button></span>
+              <span class="flex items-center text-ink-300">Difference<button type="button" class="tip" data-tip="totaleWinst" aria-label="Explanation">i</button></span>
               <span id="verschil" class="num text-xl font-bold whitespace-nowrap">—</span>
             </div>
           </div>
           <div id="uithaalBox" class="hidden mx-5 sm:mx-7 mb-5 rounded-2xl border p-4 sm:p-5"></div>
-          <!-- Schuif: hoeveel zakgeld per keer. Staat buiten uithaalBox, want die wordt bij elke koers opnieuw getekend. -->
+          <!-- Slider: how much pocket money each time. Outside uithaalBox, because that is redrawn on every price. -->
           <div id="uithaalInstel" class="hidden mx-5 sm:mx-7 mb-5 rounded-2xl border-2 border-ink-700 bg-white p-4 sm:p-5" role="group" aria-labelledby="uiTitel">
-            <p id="uiTitel" class="font-semibold text-ink-950">Hoeveel wilt u per keer uithalen?</p>
+            <p id="uiTitel" class="font-semibold text-ink-950">How much do you want to take out each time?</p>
             <div class="mt-3 flex items-center gap-2 sm:gap-3">
-              <button id="uiMin" type="button" data-action="uithaal-min" aria-label="25 euro minder"
+              <button id="uiMin" type="button" data-action="uithaal-min" aria-label="25 euros less"
                 class="shrink-0 w-12 h-12 rounded-full border-2 border-ink-700 text-2xl font-bold leading-none hover:bg-ink-900 disabled:opacity-30">−</button>
               <p id="uiBedrag" class="flex-1 min-w-0 text-center num text-2xl sm:text-3xl font-bold whitespace-nowrap" aria-live="polite">€ 200</p>
-              <button id="uiPlus" type="button" data-action="uithaal-plus" aria-label="25 euro meer"
+              <button id="uiPlus" type="button" data-action="uithaal-plus" aria-label="25 euros more"
                 class="shrink-0 w-12 h-12 rounded-full border-2 border-ink-700 text-2xl font-bold leading-none hover:bg-ink-900 disabled:opacity-30">+</button>
             </div>
-            <input id="uiSchuif" type="range" min="100" max="1000" step="25" value="200" class="schuif mt-4 w-full" aria-label="Bedrag per keer" />
-            <div class="flex justify-between text-sm uitleg num"><span>€ 100</span><span>€ 1.000</span></div>
+            <input id="uiSchuif" type="range" min="100" max="1000" step="25" value="200" class="schuif mt-4 w-full" aria-label="Amount each time" />
+            <div class="flex justify-between text-sm uitleg num"><span>€ 100</span><span>€ 1,000</span></div>
             <p id="uiUitleg" class="mt-3 text-ink-300"></p>
             <div class="mt-4 flex flex-col sm:flex-row gap-2">
-              <button id="uiBewaar" type="button" data-action="uithaal-bewaar" class="flex-1 min-h-[48px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold disabled:opacity-50">Bewaren</button>
-              <button type="button" data-action="uithaal-annuleer" class="min-h-[48px] px-5 rounded-xl border border-ink-700 font-semibold hover:bg-ink-900">Annuleren</button>
+              <button id="uiBewaar" type="button" data-action="uithaal-bewaar" class="flex-1 min-h-[48px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold disabled:opacity-50">Save</button>
+              <button type="button" data-action="uithaal-annuleer" class="min-h-[48px] px-5 rounded-xl border border-ink-700 font-semibold hover:bg-ink-900">Cancel</button>
             </div>
             <p id="uiMelding" class="hidden mt-3 text-sm font-medium" role="status"></p>
-            <p class="mt-3 text-sm uitleg">Geldt ook voor de e-mail. Na het bewaren begint het seintje opnieuw te tellen.</p>
+            <p class="mt-3 text-sm uitleg">Also applies to the e-mail. After saving, the alert starts counting again.</p>
           </div>
           <div class="border-t border-line">
-            <p class="px-5 sm:px-7 pt-5 pb-1 font-semibold text-ink-950">Waar bestaat dit uit?</p>
+            <p class="px-5 sm:px-7 pt-5 pb-1 font-semibold text-ink-950">What is it made of?</p>
             <div class="px-5 sm:px-7 pb-5">
               <div class="rij">
-                <span class="flex items-center text-ink-300">Bitcoin die we nog hebben<button type="button" class="tip" data-tip="waardeBtc" aria-label="Uitleg">i</button></span>
+                <span class="flex items-center text-ink-300">Bitcoin we still have<button type="button" class="tip" data-tip="waardeBtc" aria-label="Explanation">i</button></span>
                 <span id="waardeBtc" class="num text-lg font-semibold whitespace-nowrap">—</span>
               </div>
               <div class="rij">
-                <span class="flex items-center text-ink-300">Al naar de bank gehaald<button type="button" class="tip" data-tip="opgenomenBank" aria-label="Uitleg">i</button></span>
+                <span class="flex items-center text-ink-300">Already taken to the bank<button type="button" class="tip" data-tip="opgenomenBank" aria-label="Explanation">i</button></span>
                 <span id="opgenomenBank" class="num text-lg font-semibold whitespace-nowrap">—</span>
               </div>
               <div class="rij">
-                <span class="flex items-center text-ink-300">Aantal Bitcoin<button type="button" class="tip" data-tip="aantalBtc" aria-label="Uitleg">i</button></span>
+                <span class="flex items-center text-ink-300">Amount of Bitcoin<button type="button" class="tip" data-tip="aantalBtc" aria-label="Explanation">i</button></span>
                 <span id="aantalBtc" class="num text-lg font-semibold whitespace-nowrap">—</span>
               </div>
               <div id="kostenRij" class="rij hidden">
-                <span class="text-ink-300">Kosten betaald aan <span data-beurs>Bitvavo</span><span class="block text-sm uitleg">Zit al verwerkt in de bedragen hierboven</span></span>
+                <span class="text-ink-300">Fees paid to <span data-beurs>Bitvavo</span><span class="block text-sm uitleg">Already included in the amounts above</span></span>
                 <span id="kostenTotaal" class="num text-lg font-semibold whitespace-nowrap">—</span>
               </div>
               <div id="verdeling" class="hidden mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="rounded-2xl border border-line p-4">
-                  <p class="flex items-center font-semibold">🔒 Trezor (kluis)<button type="button" class="tip" data-tip="trezor" aria-label="Uitleg">i</button></p>
+                  <p class="flex items-center font-semibold">🔒 Hardware wallet (vault)<button type="button" class="tip" data-tip="trezor" aria-label="Explanation">i</button></p>
                   <p id="trezorEur" class="num text-xl font-bold mt-1">—</p>
                   <p id="trezorBtc" class="num text-sm text-ink-500">—</p>
                 </div>
                 <div class="rounded-2xl border border-line p-4">
-                  <p class="flex items-center font-semibold">🏦 <span data-beurs="hoofd">Bitvavo</span><button type="button" class="tip" data-tip="bitvavo" aria-label="Uitleg">i</button></p>
+                  <p class="flex items-center font-semibold">🏦 <span data-beurs="hoofd">Bitvavo</span><button type="button" class="tip" data-tip="bitvavo" aria-label="Explanation">i</button></p>
                   <p id="bitvavoEur" class="num text-xl font-bold mt-1">—</p>
                   <p id="bitvavoBtc" class="num text-sm text-ink-500">—</p>
                 </div>
               </div>
-              <p class="text-sm uitleg mt-3">Begonnen op <span id="startDatum" class="num font-medium text-ink-950">—</span>.</p>
+              <p class="text-sm uitleg mt-3">Started on <span id="startDatum" class="num font-medium text-ink-950">—</span>.</p>
             </div>
           </div>
         </section>
 
-        <!-- Zakgeld -->
+        <!-- Pocket money -->
         <section id="zakgeld" class="order-1 lg:order-none card px-5 sm:px-7 py-6">
-          <h2 class="h2">💶 Zakgeld</h2>
-          <p class="uitleg mt-1">Wat we als winst uit de Bitcoin hebben gehaald.</p>
+          <h2 class="h2">💶 Pocket money</h2>
+          <p class="uitleg mt-1">The profit we have taken out of the Bitcoin.</p>
           <div class="grid grid-cols-2 gap-3 mt-4">
             <div class="rounded-2xl bg-ink-850 border border-line p-4">
-              <p class="text-sm uitleg">Dit jaar</p>
+              <p class="text-sm uitleg">This year</p>
               <p id="zgJaar" class="num text-2xl font-bold mt-1">—</p>
             </div>
             <div class="rounded-2xl bg-ink-850 border border-line p-4">
-              <p class="text-sm uitleg">Totaal</p>
+              <p class="text-sm uitleg">Total</p>
               <p id="zgTotaal" class="num text-2xl font-bold mt-1">—</p>
             </div>
           </div>
           <div id="zgLijst" class="mt-4"></div>
         </section>
 
-        <!-- Verkochte Bitcoin -->
+        <!-- Bitcoin sold -->
         <section id="verkopen" class="order-1 lg:order-none card px-5 sm:px-7 py-6">
-          <h2 class="h2">🧾 Verkochte Bitcoin</h2>
-          <p id="vkSamenvatting" class="uitleg mt-1">Alles wat we aan Bitcoin hebben verkocht, met datum en tijd.</p>
+          <h2 class="h2">🧾 Bitcoin sold</h2>
+          <p id="vkSamenvatting" class="uitleg mt-1">Everything we have sold in Bitcoin, with date and time.</p>
           <div id="vkLijst" class="mt-4 space-y-3"></div>
-          <button id="vkMeer" type="button" data-action="vk-meer" class="hidden mt-4 w-full min-h-[44px] rounded-xl border border-ink-700 font-semibold hover:bg-ink-900">Toon alles</button>
+          <button id="vkMeer" type="button" data-action="vk-meer" class="hidden mt-4 w-full min-h-[44px] rounded-xl border border-ink-700 font-semibold hover:bg-ink-900">Show all</button>
         </section>
 
       </div>
 
-      <!-- Rechterkolom (laptop/pc): grafieken -->
+      <!-- Right column (laptop/pc): charts -->
       <div class="contents lg:flex lg:flex-col lg:gap-5 lg:col-span-7">
-        <!-- 2. De prijs van Bitcoin -->
+        <!-- 2. The Bitcoin price -->
         <section class="order-2 lg:order-none card overflow-hidden pb-6">
           <div class="px-5 sm:px-7 pt-6">
-            <h2 class="h2 flex items-center">De prijs van Bitcoin<button type="button" class="tip" data-tip="liveKoers" aria-label="Uitleg">i</button></h2>
-            <p class="uitleg mt-2">1 Bitcoin kost nu</p>
+            <h2 class="h2 flex items-center">The Bitcoin price<button type="button" class="tip" data-tip="liveKoers" aria-label="Explanation">i</button></h2>
+            <p class="uitleg mt-2">1 Bitcoin now costs</p>
             <p id="liveKoers" class="num text-[1.9rem] font-bold leading-tight">—</p>
             <p id="topTekst" class="uitleg mt-2"></p>
             <div id="koersGrenzen" class="hidden mt-4">
-              <p class="font-semibold text-ink-950">Bij welke prijs…?</p>
+              <p class="font-semibold text-ink-950">At what price…?</p>
               <div id="kgTegels" class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
             </div>
 
@@ -305,50 +305,50 @@
                 <span class="flex items-center gap-1.5 text-sm text-ink-400 shrink-0"><span id="liveDot" class="w-2 h-2 rounded-full bg-ink-500"></span><span id="liveTime">live</span></span>
               </div>
               <div class="relative h-48 sm:h-56 lg:h-72 2xl:h-[26rem] mt-3">
-                <canvas id="priceChart" aria-label="Grafiek van de Bitcoin-prijs"></canvas>
-                <p id="priceEmpty" class="hidden absolute inset-0 flex items-center justify-center text-ink-500 text-center px-4">De koers kon even niet worden opgehaald.</p>
+                <canvas id="priceChart" aria-label="Chart of the Bitcoin price"></canvas>
+                <p id="priceEmpty" class="hidden absolute inset-0 flex items-center justify-center text-ink-500 text-center px-4">The price could not be fetched just now.</p>
               </div>
-              <div class="grid grid-cols-5 gap-2 mt-3" role="group" aria-label="Periode koersgrafiek">
-                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="dag">Dag</button>
+              <div class="grid grid-cols-5 gap-2 mt-3" role="group" aria-label="Price chart period">
+                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="dag">Day</button>
                 <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="week">Week</button>
-                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="maand">Maand</button>
-                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="jaar">Jaar</button>
-                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="alles">Alles</button>
+                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="maand">Month</button>
+                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="jaar">Year</button>
+                <button type="button" class="prange-btn rounded-xl border border-ink-700 bg-white font-semibold" data-prange="alles">All</button>
               </div>
               <div id="pLegend" class="mt-4 space-y-2 text-sm uitleg"></div>
               <button type="button" data-action="toggle-scherm" aria-pressed="false"
-                class="scherm-btn hidden mt-4 min-h-[44px] w-full sm:w-auto px-4 rounded-xl border border-ink-700 bg-white font-semibold hover:bg-ink-900">☀️ Scherm aan laten</button>
+                class="scherm-btn hidden mt-4 min-h-[44px] w-full sm:w-auto px-4 rounded-xl border border-ink-700 bg-white font-semibold hover:bg-ink-900">☀️ Keep screen on</button>
                 </div>
           </div>
 
         </section>
 
-        <!-- 3. Grafiek -->
+        <!-- 3. Chart -->
         <section id="grafiek" class="order-3 lg:order-none card px-5 sm:px-7 py-6">
-          <h2 class="h2">Hoe ging het de afgelopen tijd?</h2>
-          <div class="grid grid-cols-2 gap-2 mt-4" role="group" aria-label="Wat tonen">
-            <button type="button" class="gmode-btn rounded-xl border border-ink-700 bg-white font-semibold min-h-[44px]" data-gmode="waarde">Waarde</button>
-            <button type="button" class="gmode-btn rounded-xl border border-ink-700 bg-white font-semibold min-h-[44px]" data-gmode="winst">Winst</button>
+          <h2 class="h2">How did it go recently?</h2>
+          <div class="grid grid-cols-2 gap-2 mt-4" role="group" aria-label="What to show">
+            <button type="button" class="gmode-btn rounded-xl border border-ink-700 bg-white font-semibold min-h-[44px]" data-gmode="waarde">Value</button>
+            <button type="button" class="gmode-btn rounded-xl border border-ink-700 bg-white font-semibold min-h-[44px]" data-gmode="winst">Profit</button>
           </div>
           <div id="legendaWinst" class="hidden mt-3 space-y-1.5 uitleg">
-            <p class="flex items-center gap-2.5"><span class="inline-block w-7 h-[3px] rounded bg-up shrink-0"></span>Lijn: hoeveel we in de plus (of min) stonden</p>
-            <p class="text-sm pt-1">Boven de nul-lijn = <strong class="text-up">winst</strong>, eronder = <strong class="text-down">verlies</strong>. Opnames naar de bank tellen mee.</p>
+            <p class="flex items-center gap-2.5"><span class="inline-block w-7 h-[3px] rounded bg-up shrink-0"></span>Line: how much we were in profit (or at a loss)</p>
+            <p class="text-sm pt-1">Above the zero line = <strong class="text-up">profit</strong>, below it = <strong class="text-down">loss</strong>. Withdrawals to the bank count.</p>
           </div>
           <div id="legendaWaarde" class="mt-3 space-y-1.5 uitleg">
-            <p class="flex items-center gap-2.5"><span class="inline-block w-7 h-[3px] rounded bg-up shrink-0"></span>Groene lijn: wat ons bezit waard was</p>
-            <p class="flex items-center gap-2.5"><span class="inline-block w-7 border-t-[3px] border-dashed border-ink-950 shrink-0"></span>Stippellijn: wat we erin hebben gestopt</p>
-            <p class="text-sm pt-1">Staat de groene lijn <strong class="text-up">boven</strong> de stippellijn, dan staan we in de plus.</p>
+            <p class="flex items-center gap-2.5"><span class="inline-block w-7 h-[3px] rounded bg-up shrink-0"></span>Green line: what our holdings were worth</p>
+            <p class="flex items-center gap-2.5"><span class="inline-block w-7 border-t-[3px] border-dashed border-ink-950 shrink-0"></span>Dotted line: what we put in</p>
+            <p class="text-sm pt-1">If the green line is <strong class="text-up">above</strong> the dotted line, we are in profit.</p>
           </div>
           <div class="relative h-64 sm:h-72 2xl:h-96 mt-5">
-            <canvas id="mainChart" aria-label="Grafiek van de waarde over tijd"></canvas>
-            <p id="chartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-ink-500">Nog geen gegevens om te tonen.</p>
+            <canvas id="mainChart" aria-label="Chart of the value over time"></canvas>
+            <p id="chartEmpty" class="hidden absolute inset-0 flex items-center justify-center text-ink-500">No data to show yet.</p>
           </div>
           <p id="chartHint" class="hidden mt-3 text-sm uitleg rounded-xl bg-ink-900 border border-line px-4 py-3"></p>
-          <div class="grid grid-cols-4 gap-2 mt-5" role="group" aria-label="Periode">
+          <div class="grid grid-cols-4 gap-2 mt-5" role="group" aria-label="Period">
             <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="7">Week</button>
-            <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="30">Maand</button>
-            <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="365">Jaar</button>
-            <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="0" aria-pressed="true">Alles</button>
+            <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="30">Month</button>
+            <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="365">Year</button>
+            <button type="button" class="range-btn rounded-xl border border-ink-700 bg-white font-semibold" data-range="0" aria-pressed="true">All</button>
           </div>
         </section>
 
@@ -356,7 +356,7 @@
     </main>
 
     <footer class="px-1 pb-4 text-sm text-ink-500 flex flex-wrap items-center justify-between gap-2">
-      <span>De prijs en de bedragen lopen live mee. Saldo en verkopen worden elke paar minuten bijgewerkt.</span>
+      <span>The price and the amounts update live. Balance and sales are updated every few minutes.</span>
       <span class="flex items-center gap-3">
         <span id="footerSync" class="hidden">—</span>
         <button id="versionTag" type="button" data-action="open-release" class="hidden underline underline-offset-2 hover:text-ink-950"></button>
@@ -372,68 +372,68 @@
     <div class="card flex flex-col max-h-[80vh]">
       <div class="flex items-start justify-between gap-4 p-5 sm:p-6 pb-4 border-b border-line">
         <div>
-          <h2 class="h2">Wat is er veranderd?</h2>
-          <p class="text-sm uitleg">Aanpassingen per versie</p>
+          <h2 class="h2">What has changed?</h2>
+          <p class="text-sm uitleg">Changes per version</p>
         </div>
-        <button type="button" data-action="close-release" class="text-ink-400 hover:text-ink-950 text-xl -mt-1" aria-label="Sluiten">✕</button>
+        <button type="button" data-action="close-release" class="text-ink-400 hover:text-ink-950 text-xl -mt-1" aria-label="Close">✕</button>
       </div>
       <div id="releaseList" class="overflow-y-auto p-5 sm:p-6 pt-4 space-y-6"></div>
     </div>
   </dialog>
 
-  <!-- Instellingen -->
+  <!-- Settings -->
   <dialog id="settingsModal" class="bg-transparent p-0 m-auto w-[calc(100%-2rem)] max-w-md text-ink-950">
     <form id="settingsForm" method="dialog" class="card p-5 sm:p-6" autocomplete="off">
       <div class="flex items-start justify-between gap-4 mb-1">
-        <h2 class="h2">Verbinding</h2>
-        <button type="button" data-action="close-settings" id="closeSettingsBtn" class="text-ink-400 hover:text-ink-950 text-xl -mt-1" aria-label="Sluiten">✕</button>
+        <h2 class="h2">Connection</h2>
+        <button type="button" data-action="close-settings" id="closeSettingsBtn" class="text-ink-400 hover:text-ink-950 text-xl -mt-1" aria-label="Close">✕</button>
       </div>
-      <p class="text-sm uitleg mb-4">Deze gegevens worden alleen op dit apparaat bewaard.</p>
+      <p class="text-sm uitleg mb-4">These details are only stored on this device.</p>
       <div id="storageHint" class="hidden text-sm rounded-xl px-3.5 py-3 mb-4"></div>
 
       <div id="pasteBox" class="mb-5">
         <div class="rounded-2xl border-2 border-ink-950 p-4">
-          <label for="koppelInput" class="block font-semibold">🔢 Koppelen met een code</label>
-          <p class="text-sm uitleg mt-1">Tik op een apparaat dat al werkt op ⚙️ → "Nieuw apparaat koppelen" en typ hier de 6 cijfers.</p>
+          <label for="koppelInput" class="block font-semibold">🔢 Link with a code</label>
+          <p class="text-sm uitleg mt-1">On a device that already works, tap ⚙️ → "Link a new device" and type the 6 digits here.</p>
           <div class="flex gap-2 mt-3">
             <input id="koppelInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456"
               class="min-w-0 flex-1 rounded-xl bg-white border border-ink-700 focus:border-ink-950 px-3 py-3 text-2xl font-bold tracking-[0.25em] text-center num" />
             <button type="button" data-action="redeem-code" id="redeemBtn"
-              class="shrink-0 px-5 min-h-[48px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold">Koppelen</button>
+              class="shrink-0 px-5 min-h-[48px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold">Link</button>
           </div>
         </div>
-        <p class="text-xs uitleg mt-2">Of vul de twee velden hieronder zelf in.</p>
+        <p class="text-xs uitleg mt-2">Or fill in the two fields below yourself.</p>
       </div>
 
-      <!-- Gekoppeld: adres en toegangscode niet tonen (alleen bewaard in deze browser) -->
+      <!-- Linked: do not show the address and access code (only stored in this browser) -->
       <div id="gekoppeldBox" class="hidden rounded-2xl border-2 border-up/40 bg-green-50 p-4">
-        <p id="gekoppeldTitel" class="font-semibold text-up">✅ Dit apparaat is gekoppeld</p>
+        <p id="gekoppeldTitel" class="font-semibold text-up">✅ This device is linked</p>
         <p id="gekoppeldUitleg" class="text-sm uitleg mt-1"></p>
       </div>
 
       <div id="apparatenBox" class="hidden mt-4 rounded-2xl border border-line p-4">
         <p id="apparatenTitel" class="font-semibold"></p>
         <ul id="apparatenLijst" class="text-sm mt-2 space-y-2"></ul>
-        <p class="text-xs uitleg mt-3">Kent u een apparaat niet? Tik op "Afsluiten": dan kan het het dashboard niet meer openen.</p>
+        <p class="text-xs uitleg mt-3">Do not recognise a device? Tap "Disconnect": then it can no longer open the dashboard.</p>
         <div class="mt-4 pt-4 border-t border-line">
           <button type="button" data-action="alleen-hoofd"
-            class="w-full min-h-[44px] rounded-xl border border-ink-700 text-sm font-semibold hover:bg-ink-900">Alleen dit apparaat als hoofdapparaat</button>
-          <p class="text-xs uitleg mt-2">Maakt een nieuwe hoofdsleutel die alleen dit apparaat krijgt. Apparaten met de oude toegangscode werken daarna niet meer; apparaten die u met een code heeft gekoppeld, blijven gewoon werken.</p>
+            class="w-full min-h-[44px] rounded-xl border border-ink-700 text-sm font-semibold hover:bg-ink-900">Make only this device the main device</button>
+          <p class="text-xs uitleg mt-2">Creates a new master key that only this device gets. Devices with the old access code stop working; devices you linked with a code keep working as usual.</p>
         </div>
       </div>
 
       <div class="handmatig">
-      <label class="block text-sm font-medium text-ink-300 mb-1.5" for="apiUrlInput">Apps Script Web-app URL</label>
+      <label class="block text-sm font-medium text-ink-300 mb-1.5" for="apiUrlInput">Apps Script web app URL</label>
       <input id="apiUrlInput" type="url" inputmode="url" spellcheck="false" autocapitalize="off"
         placeholder="https://script.google.com/macros/s/…/exec"
         class="w-full rounded-xl bg-white border border-ink-700 focus:border-ink-950 px-3.5 py-3 text-sm num mb-4 transition" />
 
-      <label class="block text-sm font-medium text-ink-300 mb-1.5" for="apiTokenInput">Toegangscode (DASHBOARD_TOKEN)</label>
+      <label class="block text-sm font-medium text-ink-300 mb-1.5" for="apiTokenInput">Access code (DASHBOARD_TOKEN)</label>
       <div class="relative mb-2">
         <input id="apiTokenInput" type="password" spellcheck="false" autocapitalize="off" autocomplete="off"
           placeholder="••••••••••••"
           class="w-full rounded-xl bg-white border border-ink-700 focus:border-ink-950 pl-3.5 pr-12 py-3 text-sm num transition" />
-        <button type="button" data-action="toggle-token" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-ink-400 hover:text-ink-950" aria-label="Code tonen/verbergen">
+        <button type="button" data-action="toggle-token" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-ink-400 hover:text-ink-950" aria-label="Show/hide code">
           <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
       </div>
@@ -443,55 +443,55 @@
 
       <div class="handmatig grid grid-cols-2 gap-2 mt-5">
         <button type="button" data-action="test-connection" id="testBtn"
-          class="min-h-[44px] rounded-xl border border-ink-700 bg-white hover:bg-ink-900 font-medium shadow-sm transition">Test verbinding</button>
+          class="min-h-[44px] rounded-xl border border-ink-700 bg-white hover:bg-ink-900 font-medium shadow-sm transition">Test connection</button>
         <button type="button" data-action="save-settings"
-          class="min-h-[44px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold transition">Opslaan</button>
+          class="min-h-[44px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold transition">Save</button>
       </div>
 
       <div id="shareBox" class="hidden mt-5 pt-5 border-t border-line">
         <button type="button" data-action="make-code" id="makeCodeBtn"
           class="w-full min-h-[48px] rounded-xl bg-ink-950 hover:bg-ink-300 text-white font-semibold flex items-center justify-center gap-2 transition">
-          <span aria-hidden="true">🔢</span> Nieuw apparaat koppelen (code)
+          <span aria-hidden="true">🔢</span> Link a new device (code)
         </button>
         <div id="codeBox" class="hidden mt-3 rounded-2xl border-2 border-ink-950 p-4 text-center">
-          <p class="text-sm uitleg">Typ deze code op het nieuwe apparaat:</p>
+          <p class="text-sm uitleg">Type this code on the new device:</p>
           <p id="codeValue" class="num text-4xl font-bold tracking-[0.2em] my-2">––– –––</p>
           <p id="codeTimer" class="text-sm uitleg"></p>
-          <button type="button" data-action="hide-code" class="mt-3 min-h-[44px] px-5 rounded-xl border border-ink-700 font-semibold hover:bg-ink-900">Klaar</button>
+          <button type="button" data-action="hide-code" class="mt-3 min-h-[44px] px-5 rounded-xl border border-ink-700 font-semibold hover:bg-ink-900">Done</button>
         </div>
       </div>
 
       <div class="flex justify-end mt-4 pt-4 border-t border-line">
         <button type="button" data-action="reset-settings"
-          class="text-sm text-ink-400 hover:text-down transition">Gegevens wissen</button>
+          class="text-sm text-ink-400 hover:text-down transition">Clear data</button>
       </div>
 
       <details class="handmatig mt-4 text-sm text-ink-500">
-        <summary class="cursor-pointer hover:text-ink-300">Snel verbinden via link</summary>
-        <p class="mt-2 leading-relaxed">Open het dashboard eenmalig met
+        <summary class="cursor-pointer hover:text-ink-300">Quick connect with a link</summary>
+        <p class="mt-2 leading-relaxed">Open the dashboard once with
           <code class="num text-ink-300 break-all">?api=&lt;URL&gt;&amp;token=&lt;TOKEN&gt;</code>.
-          De gegevens worden opgeslagen en direct uit de adresbalk verwijderd. Werkt alleen op een apparaat dat nog niet gekoppeld is.</p>
+          The details are saved and removed from the address bar right away. Only works on a device that is not linked yet.</p>
       </details>
     </form>
   </dialog>
 
-  <!-- Kijkstand: alleen de prijs en de stand, heel groot (bijvoorbeeld voor een tablet op tafel) -->
-  <div id="kijkstand" class="hidden fixed inset-0 z-50 flex flex-col bg-white text-ink-950 overflow-auto" role="dialog" aria-modal="true" aria-label="Kijkstand">
+  <!-- Big view: only the price and the state, very large (for example for a tablet on the table) -->
+  <div id="kijkstand" class="hidden fixed inset-0 z-50 flex flex-col bg-white text-ink-950 overflow-auto" role="dialog" aria-modal="true" aria-label="Big view">
     <div class="flex items-center justify-between gap-3 px-4 sm:px-8 pt-4 sm:pt-6">
       <p id="kjKlok" class="num text-2xl sm:text-4xl font-bold text-ink-300">--:--</p>
       <div class="flex items-center gap-2">
-        <span id="kjScherm" class="hidden text-base sm:text-lg text-ink-400" title="Scherm blijft aan">☀️<span class="hidden sm:inline"> Scherm blijft aan</span><span class="sr-only sm:hidden">Scherm blijft aan</span></span>
-        <!-- Klein en rustig, maar groot genoeg voor een vinger (minstens 44 x 44 px) -->
-        <button type="button" data-action="close-kijk" aria-label="Kijkstand sluiten"
-          class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-full border border-line text-ink-400 text-base font-semibold hover:text-ink-950 hover:border-ink-500 focus:outline-none focus-visible:ring-4 focus-visible:ring-ink-500/40"><span aria-hidden="true" class="text-lg leading-none">✕</span><span class="hidden sm:inline">Sluiten</span></button>
+        <span id="kjScherm" class="hidden text-base sm:text-lg text-ink-400" title="Screen stays on">☀️<span class="hidden sm:inline"> Screen stays on</span><span class="sr-only sm:hidden">Screen stays on</span></span>
+        <!-- Small and calm, but big enough for a finger (at least 44 x 44 px) -->
+        <button type="button" data-action="close-kijk" aria-label="Close big view"
+          class="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 sm:px-4 rounded-full border border-line text-ink-400 text-base font-semibold hover:text-ink-950 hover:border-ink-500 focus:outline-none focus-visible:ring-4 focus-visible:ring-ink-500/40"><span aria-hidden="true" class="text-lg leading-none">✕</span><span class="hidden sm:inline">Close</span></button>
       </div>
     </div>
-    <!-- Melding bij winst: € 200 kan eruit (klaar) of nu verkopen. Valt meteen op, met een knop naar Bitvavo. -->
+    <!-- Message on profit: the amount can come out (ready) or sell now. Stands out at once, with a button to the exchange. -->
     <div id="kjAlert" class="hidden mx-4 sm:mx-8 mt-4 sm:mt-5" role="alert"></div>
     <div class="flex-1 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-[3vh] lg:gap-8 px-4 sm:px-8 py-4 sm:py-6">
       <div class="flex flex-col items-center justify-center text-center gap-[3vh]">
         <div>
-          <p class="text-xl sm:text-3xl text-ink-400 font-medium">1 Bitcoin kost nu</p>
+          <p class="text-xl sm:text-3xl text-ink-400 font-medium">1 Bitcoin now costs</p>
           <p id="kjKoers" class="num font-bold leading-none mt-2 text-[clamp(3.5rem,13vw,13rem)] lg:text-[clamp(3.5rem,7vw,9rem)]">—</p>
           <p id="kjVerschil" class="num text-xl sm:text-3xl lg:text-2xl font-semibold mt-3"></p>
         </div>
@@ -500,35 +500,35 @@
           <p id="kjSub" class="text-lg sm:text-2xl lg:text-xl uitleg mt-1"></p>
         </div>
       </div>
-      <!-- Rechts (laptop/tablet liggend): seintje boven de grafiek, zodat alles zonder scrollen in beeld is.
-           Op de telefoon staat dit gewoon onder de stand. -->
+      <!-- Right (laptop/tablet landscape): alert above the chart, so everything is visible without scrolling.
+           On the phone this is simply below the state. -->
       <div class="flex flex-col gap-[3vh] lg:gap-5 min-h-0">
-      <!-- Seintje bij € 200: zelfde regel als op het gewone scherm en in de e-mail -->
+      <!-- Pocket-money alert: same rule as on the normal screen and in the e-mail -->
       <div id="kjSeintje" class="hidden"></div>
-      <!-- Koersgrafiek sinds de start: stippen = aankopen, kloppende stip = de prijs van nu -->
+      <!-- Price chart since the start: dots = buys, pulsing dot = the price now -->
       <section id="kjGrafiekVak" class="lg:flex-1 flex flex-col rounded-3xl border-2 border-line px-3 sm:px-5 pt-3 sm:pt-4 pb-2" aria-labelledby="kjGrafiekTitel">
         <div class="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1 px-1">
-          <h2 id="kjGrafiekTitel" class="text-lg sm:text-2xl font-bold">De prijs sinds de start</h2>
+          <h2 id="kjGrafiekTitel" class="text-lg sm:text-2xl font-bold">The price since the start</h2>
           <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-base sm:text-lg text-ink-400">
-            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-up ring-2 ring-white"></span>Gekocht</span>
-            <span id="kjLegVerkocht" class="hidden inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-warn ring-2 ring-white"></span>Verkocht</span>
-            <span class="inline-flex items-center gap-2"><span class="relative w-3.5 h-3.5"><span class="absolute inset-0 rounded-full bg-ink-950 opacity-40 motion-safe:animate-ping"></span><span class="absolute inset-0 rounded-full bg-ink-950"></span></span>Nu</span>
+            <span class="inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-up ring-2 ring-white"></span>Bought</span>
+            <span id="kjLegVerkocht" class="hidden inline-flex items-center gap-2"><span class="w-3.5 h-3.5 rounded-full bg-warn ring-2 ring-white"></span>Sold</span>
+            <span class="inline-flex items-center gap-2"><span class="relative w-3.5 h-3.5"><span class="absolute inset-0 rounded-full bg-ink-950 opacity-40 motion-safe:animate-ping"></span><span class="absolute inset-0 rounded-full bg-ink-950"></span></span>Now</span>
           </p>
         </div>
         <p id="kjGrafiekSub" class="num text-base sm:text-lg text-ink-400 px-1"></p>
         <div class="relative h-[38vh] min-h-[14rem] lg:h-auto lg:flex-1 mt-2">
-          <canvas id="kjChart" class="absolute inset-0" role="img" aria-label="Grafiek van de Bitcoinprijs sinds de start, met stippen op de momenten van aankoop"></canvas>
+          <canvas id="kjChart" class="absolute inset-0" role="img" aria-label="Chart of the Bitcoin price since the start, with dots at the moments of buying"></canvas>
           <span id="kjNu" class="hidden absolute w-6 h-6 -ml-3 -mt-3 pointer-events-none" aria-hidden="true">
             <span id="kjNuRing" class="absolute inset-0 rounded-full bg-up opacity-50 motion-safe:animate-ping"></span>
             <span id="kjNuStip" class="absolute inset-[3px] rounded-full bg-up border-[3px] border-white"></span>
           </span>
-          <p id="kjGrafiekLeeg" class="hidden absolute inset-0 flex items-center justify-center text-center text-lg text-ink-400 px-4">De grafiek kan nu niet worden geladen. Hij komt vanzelf terug.</p>
+          <p id="kjGrafiekLeeg" class="hidden absolute inset-0 flex items-center justify-center text-center text-lg text-ink-400 px-4">The chart cannot be loaded right now. It will come back by itself.</p>
         </div>
       </section>
       </div>
     </div>
     <p class="flex items-center justify-center gap-2 pb-5 sm:pb-8 text-lg sm:text-xl text-ink-400">
-      <span id="kjDot" class="w-3 h-3 rounded-full bg-ink-500"></span><span id="kjTijd">Even geduld…</span>
+      <span id="kjDot" class="w-3 h-3 rounded-full bg-ink-500"></span><span id="kjTijd">One moment…</span>
     </p>
   </div>
 

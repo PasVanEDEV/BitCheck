@@ -17,14 +17,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Tests (zakgeld-berekening en seintje-mails)
+      - name: Tests
         run: node --test tests/*.test.mjs
-      - name: Syntax van app.js en Code.gs
+      - name: Syntax of app.js and .gs files
         run: |
           node --check app.js
           node -e "const fs=require('fs');const p=require('path');const gs=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?gs(p.join(d,e.name)):e.name.endsWith('.gs')?[p.join(d,e.name)]:[]);for (const f of gs('apps-script')) new Function(fs.readFileSync(f,'utf8'))"
-      - name: tw.css is bijgewerkt (npm run css)
+      - name: tw.css is up to date (npm run css)
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm run css
-          git diff --exit-code tw.css || { echo "::error::tw.css klopt niet met index.html/app.js: draai npm run css en commit tw.css"; exit 1; }
+          git diff --exit-code tw.css || { echo "::error::tw.css does not match index.html/app.js: run npm run css and commit tw.css"; exit 1; }

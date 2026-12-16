@@ -1,4 +1,4 @@
-/* Bron voor tw.css: npm run css (zie CLAUDE.md). tw.css niet met de hand bewerken. */
+/* Source for tw.css: npm run css. Do not edit tw.css by hand. */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

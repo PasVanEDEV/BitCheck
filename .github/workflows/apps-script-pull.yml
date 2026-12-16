@@ -1,7 +1,7 @@
-# Apps Script -> git: elke nacht (en met de hand) de code uit de online editor ophalen.
-# Is er iets veranderd, dan komt dat als commit in main. Een commit van deze workflow
-# start de push-workflow niet opnieuw (GitHub voorkomt die lus zelf).
-name: Apps Script ophalen
+# Apps Script -> git: every night (and by hand) fetch the code from the online editor.
+# If anything changed, it is committed to main. A commit from this workflow
+# does not start the push workflow again (GitHub prevents that loop itself).
+name: Fetch Apps Script
 
 on:
   schedule:
@@ -19,9 +19,9 @@ jobs:
     env:
       HEEFT_LOGIN: ${{ secrets.CLASPRC_JSON != '' && vars.APPS_SCRIPT_ID != '' }}
     steps:
-      - name: Inloggegevens aanwezig?
+      - name: Credentials present?
         if: env.HEEFT_LOGIN != 'true'
-        run: echo "::warning::Secret CLASPRC_JSON of variabele APPS_SCRIPT_ID ontbreekt; Apps Script-sync overgeslagen (optioneel, zie README)."
+        run: echo "::warning::Secret CLASPRC_JSON or variable APPS_SCRIPT_ID is missing; Apps Script sync skipped (optional, see README)."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HEEFT_LOGIN == 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -30,26 +30,26 @@ jobs:
           node-version: 24
       - run: npm install -g @google/clasp@2.4.2
         if: env.HEEFT_LOGIN == 'true'
-      - name: Inloggegevens klaarzetten
+      - name: Prepare credentials
         if: env.HEEFT_LOGIN == 'true'
         env:
           CLASPRC: ${{ secrets.CLASPRC_JSON }}
           SCRIPT_ID: ${{ vars.APPS_SCRIPT_ID }}
         run: |
-          test -n "$CLASPRC" || { echo "Secret CLASPRC_JSON ontbreekt"; exit 1; }
+          test -n "$CLASPRC" || { echo "Secret CLASPRC_JSON is missing"; exit 1; }
           printf '%s' "$CLASPRC" > ~/.clasprc.json
           printf '{"scriptId":"%s","rootDir":".","fileExtension":"gs"}' "$SCRIPT_ID" > apps-script/.clasp.json
-      - name: Code ophalen
+      - name: Fetch code
         if: env.HEEFT_LOGIN == 'true'
         working-directory: apps-script
         run: clasp pull
-      - name: Vastleggen als er iets veranderd is
+      - name: Commit if anything changed
         if: env.HEEFT_LOGIN == 'true'
         run: |
-          # git status ziet ook nieuwe bestanden (git diff niet)
-          if [ -z "$(git status --porcelain -- apps-script)" ]; then echo "Geen wijzigingen."; exit 0; fi
+          # git status also sees new files (git diff does not)
+          if [ -z "$(git status --porcelain -- apps-script)" ]; then echo "No changes."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add apps-script
-          git commit -m "Apps Script: wijzigingen uit de online editor"
+          git commit -m "Apps Script: changes from the online editor"
           git push

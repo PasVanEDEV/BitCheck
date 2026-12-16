@@ -6,7 +6,8 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## Principles
 
 - **Clarity for everyone.** The dashboard is built for non-technical users: large text, plain words, no jargon.
-  The interface is in Dutch and uses the polite "u" form; keep new texts in that style (or add translations).
+  All user-facing text (website, e-mails, sheet) is in English and in plain words; keep new texts in that style.
+  Many internal function and variable names are Dutch for historical reasons; that is fine, do not rename them in passing.
 - **No secrets or personal data** in code, tests, issues or commits. Read personal values from Script Properties
   (`instelling_()` in `Code.gs`). Use invented amounts in tests.
 - **No buy/sell advice** in texts or e-mails. Only report facts.
@@ -16,10 +17,8 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - **Bug reports and ideas:** open an issue with the matching template.
 - **A new exchange:** see [docs/adding-an-exchange.md](docs/adding-an-exchange.md). One file
-  `apps-script/aanbieder-<name>.gs` following the contract in `apps-script/aanbieders.gs`, plus a test with mocked
+  `apps-script/exchange-<name>.gs` following the contract in `apps-script/exchanges.gs`, plus a test with mocked
   responses. Code outside the adapter never talks to an exchange directly. Read-only keys only.
-- **Translations:** the UI texts are in `index.html`, `app.js` and the e-mail texts in `apps-script/`.
-  Please open an issue first to agree on the approach.
 
 ## Technical rules
 

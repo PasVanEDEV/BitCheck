@@ -26,6 +26,6 @@ a stolen access token or full access to the victim's Google account.
 - **Never** put API keys, access tokens, your web-app URL or personal amounts in code, issues or pull requests.
   Everything personal belongs in the Script Properties of your own Apps Script project.
 - Dashboard exchange key: **read-only**. Night Ladder key (Bitvavo): **View + Trade**, never **Withdraw**.
-- Think your `DASHBOARD_TOKEN` leaked? In the sheet choose **BitCheck → Nieuwe toegangscode maken…**:
+- Think your `DASHBOARD_TOKEN` leaked? In the sheet choose **BitCheck → Create new access code…**:
   all devices are disconnected immediately.
 - Never share your recovery phrase (seed words) with anyone.

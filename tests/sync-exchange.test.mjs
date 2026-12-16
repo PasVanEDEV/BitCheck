@@ -1,6 +1,6 @@
-// Rooktest: de hele ophaalronde (syncBitvavoIntern_) met alle .gs-bestanden, nagebootste Google-diensten
-// en elke aanbieder. Vangt vergeten verwijzingen (bijv. naar een oude functie) en controleert wat er in
-// Overzicht!B5 (aantal BTC) en B7 (al opgenomen) komt.
+// Smoke test: the whole fetch round (syncBitvavoIntern_) with all .gs files, simulated Google services
+// and every exchange. Catches forgotten references (e.g. to an old function) and checks what goes into
+// Overview!B5 (amount of BTC) and B7 (already withdrawn).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,7 +38,7 @@ function sheetStub(cellen) {
     get(_, k) {
       if (k === 'getRange') return (a, ...rest) => bereik(typeof a === 'string' ? a : [a, ...rest].join(','));
       if (k === 'getLastRow' || k === 'getLastColumn') return () => 1;
-      if (k === 'getName') return () => 'Overzicht';
+      if (k === 'getName') return () => 'Overview';
       return () => blad;
     },
   });
@@ -71,7 +71,7 @@ function draai(props) {
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify(body) };
     } };
     const ss = sheetStub(cellen);
-    const SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush() {}, getUi: () => { throw new Error('geen UI'); }, WrapStrategy: {} };
+    const SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush() {}, getUi: () => { throw new Error('no UI'); }, WrapStrategy: {} };
     const MailApp = { sendEmail: (o) => mails.push(o.subject || o) };
     const GmailApp = MailApp;
     const Session = { getEffectiveUser: () => ({ getEmail: () => 'test@example.com' }), getActiveUser: () => ({ getEmail: () => 'test@example.com' }) };
@@ -83,21 +83,21 @@ function draai(props) {
   return { cellen, store, mails: ctx.mails };
 }
 
-test('volledige ophaalronde met Bitvavo', () => {
-  const { cellen, store } = draai({ BITVAVO_API_KEY: 'k', BITVAVO_API_SECRET: 's', TREZOR_BTC: '0.2' });
+test('full fetch round with Bitvavo', () => {
+  const { cellen, store } = draai({ BITVAVO_API_KEY: 'k', BITVAVO_API_SECRET: 's', HARDWARE_WALLET_BTC: '0.2' });
   assert.equal(cellen.B4, 60000);
-  assert.ok(Math.abs(cellen.B5 - 0.3) < 1e-12, 'Trezor + beurs');
-  assert.equal(cellen.B7, 350, 'opname 300 + euro-saldo 50');
+  assert.ok(Math.abs(cellen.B5 - 0.3) < 1e-12, 'hardware wallet + exchange');
+  assert.equal(cellen.B7, 350, 'withdrawal 300 + euro balance 50');
   assert.equal(store.EUR_SALDO_BITVAVO, '50');
 });
 
-test('volledige ophaalronde met Handmatig: geen enkel verzoek met sleutel nodig', () => {
-  const { cellen } = draai({ AANBIEDER: 'handmatig', HANDMATIG_BTC: '0.15', START_OPGENOMEN_EUR: '100' });
+test('full fetch round with Manual: no request with a key needed', () => {
+  const { cellen } = draai({ EXCHANGE: 'manual', MANUAL_BTC: '0.15', START_WITHDRAWN_EUR: '100' });
   assert.equal(cellen.B4, 60000);
   assert.equal(cellen.B5, 0.15);
   assert.equal(cellen.B7, 100);
 });
 
-test('onbekende aanbieder: ophaalronde stopt met een duidelijke fout', () => {
-  assert.throws(() => draai({ AANBIEDER: 'kraken' }), /Aanbieder "kraken" bestaat niet/);
+test('unknown exchange: the fetch round stops with a clear error', () => {
+  assert.throws(() => draai({ EXCHANGE: 'kraken' }), /Exchange "kraken" does not exist/);
 });

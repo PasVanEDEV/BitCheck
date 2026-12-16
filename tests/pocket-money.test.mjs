@@ -1,6 +1,6 @@
-// Controleert dat het zakgeld-seintje (gekozen bedrag + marge) op de website (app.js: uithaalStand) en in het
-// Apps Script (Code.gs: uithaalStandServer_) precies hetzelfde rekenen.
-// Draaien: node --test tests/
+// Checks that the pocket-money alert (chosen amount + margin) is calculated exactly the same on the website
+// (app.js: uithaalStand) and in Apps Script (Code.gs: uithaalStandServer_).
+// Run: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ function constante(bron, naam) {
   return Number(m[1]);
 }
 
-// Website: uithaalStand leest state.data.overzicht en live.price
+// Website: uithaalStand reads state.data.overzicht and live.price
 const web = vm.createContext({
   state: { data: null }, live: { price: null },
   isNum: (v) => typeof v === 'number' && Number.isFinite(v),
@@ -37,7 +37,7 @@ vm.runInContext(['UITHAAL_BEDRAG', 'UITHAAL_DALING', 'UITHAAL_RESET_PCT', 'UITHA
   .map((n) => `const ${n} = ${constante(appJs, n)};`).join('\n') + '\n'
   + pakFunctie(appJs, 'margeVoor') + '\n' + pakFunctie(appJs, 'uithaalStand'), web);
 
-// Script: constanten bovenaan + uithaalStandServer_
+// Script: constants at the top + uithaalStandServer_
 const gs = vm.createContext({});
 vm.runInContext(['UITHAAL_BEDRAG_EUR', 'UITHAAL_DALING_PCT', 'UITHAAL_RESET_PCT', 'UITHAAL_MARGE_PCT', 'UITHAAL_MARGE_MIN']
   .map((n) => `const ${n} = ${constante(codeGs, n)};`).join('\n') + '\n'
@@ -53,7 +53,7 @@ function beide(o, koers) {
 
 const velden = ['bedrag', 'grens', 'daling', 'over', 'grensKoers', 'fase', 'piek', 'verkoopKoers'];
 
-test('constanten zijn gelijk', () => {
+test('constants are equal', () => {
   assert.equal(constante(appJs, 'UITHAAL_BEDRAG'), constante(codeGs, 'UITHAAL_BEDRAG_EUR'));
   assert.equal(constante(appJs, 'UITHAAL_DALING'), constante(codeGs, 'UITHAAL_DALING_PCT'));
   for (const n of ['UITHAAL_RESET_PCT', 'UITHAAL_MARGE_PCT', 'UITHAAL_MARGE_MIN', 'UITHAAL_BEDRAG_MIN', 'UITHAAL_BEDRAG_MAX', 'UITHAAL_BEDRAG_STAP']) {
@@ -61,25 +61,25 @@ test('constanten zijn gelijk', () => {
   }
 });
 
-test('marge: 10% van het bedrag, minstens € 20', () => {
+test('margin: 10% of the amount, at least € 20', () => {
   for (const [bedrag, marge] of [[100, 20], [200, 20], [250, 25], [500, 50], [1000, 100]]) {
     assert.equal(web.margeVoor(bedrag), marge, 'website ' + bedrag);
     assert.equal(gs.uithaalMarge_(bedrag), marge, 'script ' + bedrag);
   }
 });
 
-test('seintje komt pas bij bedrag + marge', () => {
-  // inleg 20000, 0.5 BTC: overschot = 0.5 * koers - 20000
+test('the alert only comes at amount + margin', () => {
+  // investment 20000, 0.5 BTC: surplus = 0.5 * price - 20000
   const o = { inleg: 20000, aantalBtc: 0.5, uithaal: { bedrag: 200, marge: 20, grens: 220, reset: 150, dalingPct: 0.03, fase: 'wacht' } };
-  assert.equal(beide(o, 40420).a.fase, 'wacht'); // overschot 210: boven 200, onder 220
-  assert.equal(beide(o, 40440).a.fase, 'klaar'); // overschot 220
-  const zonder = { inleg: 20000, aantalBtc: 0.5 }; // geen instelling meegestuurd: standaard 200 + 20
+  assert.equal(beide(o, 40420).a.fase, 'wacht'); // surplus 210: above 200, below 220
+  assert.equal(beide(o, 40440).a.fase, 'klaar'); // surplus 220
+  const zonder = { inleg: 20000, aantalBtc: 0.5 }; // no setting sent: default 200 + 20
   const { a, b } = beide(zonder, 40430);
   assert.equal(a.bedrag, 200); assert.equal(a.grens, 220); assert.equal(a.fase, 'wacht');
   assert.equal(b.grens, 220);
 });
 
-test('bekende gevallen', () => {
+test('known cases', () => {
   const basis = { inleg: 15000, aantalBtc: 0.3375, uithaal: { grens: 200, reset: 150, dalingPct: 0.03 } };
   const gevallen = [
     [{ ...basis, uithaal: { ...basis.uithaal, fase: 'wacht' } }, 44000, 'wacht'],
@@ -94,7 +94,7 @@ test('bekende gevallen', () => {
   }
 });
 
-test('website en script rekenen hetzelfde (1000 willekeurige standen)', () => {
+test('website and script calculate the same (1000 random states)', () => {
   let zaad = 42;
   const rnd = () => ((zaad = (zaad * 1103515245 + 12345) % 2147483648) / 2147483648);
   const fases = ['wacht', 'klaar', 'verkoop', undefined];
@@ -102,16 +102,16 @@ test('website en script rekenen hetzelfde (1000 willekeurige standen)', () => {
     const inleg = 1000 + Math.round(rnd() * 50000);
     const aantalBtc = +(0.01 + rnd()).toFixed(8);
     const koers = Math.round((inleg / aantalBtc) * (0.9 + rnd() * 0.25));
-    const metUithaal = rnd() < 0.85; // het script stuurt dit altijd mee; oudere stand niet
+    const metUithaal = rnd() < 0.85; // the script always sends this; an older saved state does not
     const o = { inleg, aantalBtc };
     if (metUithaal) {
       const keuze = rnd();
-      if (keuze < 0.3) o.uithaal = { grens: 200, reset: 150, dalingPct: 0.03 }; // ouder script: grens zonder bedrag
+      if (keuze < 0.3) o.uithaal = { grens: 200, reset: 150, dalingPct: 0.03 }; // older script: threshold without amount
       else {
         const bedrag = 100 + 25 * Math.floor(rnd() * 37);
         o.uithaal = keuze < 0.65
           ? { bedrag, marge: gs.uithaalMarge_(bedrag), grens: bedrag + gs.uithaalMarge_(bedrag), reset: bedrag * 0.75, dalingPct: 0.03 }
-          : {}; // leeg object: alles standaard
+          : {}; // empty object: all defaults
       }
       o.uithaal.fase = fases[Math.floor(rnd() * 4)];
       if (rnd() < 0.7) o.uithaal.piek = Math.round(koers * (1 + rnd() * 0.1));
@@ -124,7 +124,7 @@ test('website en script rekenen hetzelfde (1000 willekeurige standen)', () => {
   }
 });
 
-test('geen stand zonder gegevens', () => {
+test('no state without data', () => {
   const { a, b } = beide({ inleg: 0, aantalBtc: 0 }, 45000);
   assert.equal(a, null);
   assert.equal(b, null);
