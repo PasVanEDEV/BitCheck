@@ -10,6 +10,16 @@ Everything runs in **your own** Google and Cloudflare accounts. There is no cent
 > tells you what to do. The optional **Night Ladder** can place real sell orders on your exchange. You are solely
 > responsible for how you use this software. Read the [Disclaimer](DISCLAIMER.md) before installing.
 
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="BitCheck dashboard on a computer: profit, investment, pocket-money alert and the Bitcoin price chart" width="720">
+</p>
+<p align="center">
+  <img src="docs/screenshots/mobile-dark.png" alt="BitCheck on a phone in dark mode" width="240">
+  &nbsp;
+  <img src="docs/screenshots/big-view.png" alt="Big view on a tablet: the price, the pocket-money alert and the chart since the start" width="460">
+</p>
+<p align="center"><sub>Screenshots with invented demo numbers.</sub></p>
+
 > 🇳🇱 **Language note:** the dashboard itself, the e-mails and the spreadsheet menu are in **Dutch**.
 > The documentation and the developer guides are in English. Translations are welcome (see [Contributing](#13-contributing)).
 
