@@ -1,0 +1,85 @@
+# BitCheck in Home Assistant — plakken in configuration.yaml (zie README.md in deze map).
+# Staat er in configuration.yaml al een regel "rest:", zet dan alleen de twee blokken
+# die met "  - resource" beginnen eronder (niet nog een keer "rest:").
+# De sleutel staat NIET hier maar in secrets.yaml (regel bitcheck_url, uit de sheet: menu Bitvavo → Sleutel voor Home Assistant).
+rest:
+  # Cijfers uit de sheet (Apps Script, meekijk-sleutel), elke 2 minuten
+  - resource: !secret bitcheck_url
+    scan_interval: 120
+    timeout: 40
+    sensor:
+      - name: "BitCheck inleg"
+        unique_id: bitcheck_inleg
+        value_template: "{{ value_json.inleg }}"
+        unit_of_measurement: "€"
+        icon: mdi:piggy-bank
+      - name: "BitCheck aantal BTC"
+        unique_id: bitcheck_aantal_btc
+        value_template: "{{ value_json.aantalBtc }}"
+        unit_of_measurement: "BTC"
+        icon: mdi:bitcoin
+      - name: "BitCheck koers in sheet"
+        unique_id: bitcheck_koers_sheet
+        value_template: "{{ value_json.koers }}"
+        unit_of_measurement: "€"
+      - name: "BitCheck op de bank"
+        unique_id: bitcheck_opgenomen_bank
+        value_template: "{{ value_json.opgenomenBank }}"
+        unit_of_measurement: "€"
+        icon: mdi:bank
+      - name: "BitCheck winst in sheet"
+        unique_id: bitcheck_winst_sheet
+        value_template: "{{ value_json.winstEur }}"
+        unit_of_measurement: "€"
+      - name: "BitCheck zakgeld dit jaar"
+        unique_id: bitcheck_zakgeld_dit_jaar
+        value_template: "{{ value_json.zakgeldDitJaar }}"
+        unit_of_measurement: "€"
+        icon: mdi:cash-plus
+      - name: "BitCheck seintje bedrag"
+        unique_id: bitcheck_seintje_bedrag
+        value_template: "{{ value_json.seintje.bedrag if value_json.seintje else none }}"
+        unit_of_measurement: "€"
+        icon: mdi:bell-ring
+      - name: "BitCheck seintje grens"
+        unique_id: bitcheck_seintje_grens
+        value_template: "{{ value_json.seintje.grens if value_json.seintje else none }}"
+        unit_of_measurement: "€"
+      - name: "BitCheck seintje bij koers"
+        unique_id: bitcheck_seintje_grenskoers
+        value_template: "{{ value_json.seintje.grensKoers | round(0) if value_json.seintje else none }}"
+        unit_of_measurement: "€"
+        icon: mdi:flag-checkered
+      - name: "BitCheck verkoop bij koers"
+        unique_id: bitcheck_verkoop_koers
+        value_template: "{{ value_json.seintje.verkoopKoers | round(0) if value_json.seintje else none }}"
+        unit_of_measurement: "€"
+        icon: mdi:cash-fast
+      - name: "BitCheck seintje fase"
+        unique_id: bitcheck_seintje_fase
+        value_template: "{{ value_json.seintje.fase if value_json.seintje else 'onbekend' }}"
+        icon: mdi:bell
+      - name: "BitCheck bijgewerkt"
+        unique_id: bitcheck_bijgewerkt
+        value_template: "{{ value_json.bijgewerkt or 'onbekend' }}"
+        icon: mdi:update
+      - name: "BitCheck melding script"
+        unique_id: bitcheck_melding_script
+        value_template: "{{ (value_json.error or value_json.syncFout or 'geen') | truncate(250) }}"
+        icon: mdi:alert-circle-outline
+
+  # Live koers bij Bitvavo (openbaar, geen sleutel), elke minuut
+  - resource: "https://api.bitvavo.com/v2/ticker/24h?market=BTC-EUR"
+    scan_interval: 60
+    timeout: 20
+    sensor:
+      - name: "BitCheck koers"
+        unique_id: bitcheck_koers_live
+        value_template: "{{ value_json['last'] | float(0) | round(0) if value_json['last'] is defined else none }}"
+        unit_of_measurement: "€"
+        state_class: measurement
+        icon: mdi:bitcoin
+      - name: "BitCheck koers gisteren"
+        unique_id: bitcheck_koers_24u
+        value_template: "{{ value_json['open'] | float(0) | round(0) if value_json['open'] is defined else none }}"
+        unit_of_measurement: "€"

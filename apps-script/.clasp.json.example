@@ -1,0 +1,5 @@
+{
+  "scriptId": "<ID van uw eigen Apps Script-project (Projectinstellingen → ID's)>",
+  "rootDir": ".",
+  "fileExtension": "gs"
+}

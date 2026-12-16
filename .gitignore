@@ -1,0 +1,10 @@
+# Bouw- en lokale bestanden
+dist/
+.wrangler/
+node_modules/
+.DS_Store
+.env*
+.dev.vars
+
+# Persoonlijk: eigen script-ID (zie README, wordt in de workflows uit de variabele APPS_SCRIPT_ID gemaakt)
+apps-script/.clasp.json

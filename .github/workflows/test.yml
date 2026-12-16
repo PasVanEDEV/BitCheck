@@ -1,0 +1,30 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Tests (zakgeld-berekening en seintje-mails)
+        run: node --test tests/*.test.mjs
+      - name: Syntax van app.js en Code.gs
+        run: |
+          node --check app.js
+          node -e "for (const f of ['Code.gs','nachtladder.gs','installatie.gs']) new Function(require('fs').readFileSync('apps-script/'+f,'utf8'))"
+      - name: tw.css is bijgewerkt (npm run css)
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run css
+          git diff --exit-code tw.css || { echo "::error::tw.css klopt niet met index.html/app.js: draai npm run css en commit tw.css"; exit 1; }
