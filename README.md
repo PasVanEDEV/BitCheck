@@ -3,7 +3,7 @@
 **A calm, simple Bitcoin portfolio dashboard in plain language.**
 
 BitCheck shows at a glance what your Bitcoin is worth, how much you put in, and whether you are "in the plus".
-It was built for a non-technical, older user: large text, no trading jargon, one clear screen.
+It is made for everyone: large text, no trading jargon, one clear screen.
 Everything runs in **your own** Google and Cloudflare accounts. There is no central server and no tracking.
 
 > ⚠️ **Use at your own risk. Not financial advice.** BitCheck shows numbers and sends notifications; it never

@@ -5,7 +5,7 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Principles
 
-- **Clarity for everyone.** The dashboard is built for non-technical users: large text, plain words, no jargon.
+- **Clarity for everyone.** The dashboard is built for everyone, technical or not: large text, plain words, no jargon.
   All user-facing text (website, e-mails, sheet) is in English and in plain words; keep new texts in that style.
   Many internal function and variable names are Dutch for historical reasons; that is fine, do not rename them in passing.
 - **No secrets or personal data** in code, tests, issues or commits. Read personal values from Script Properties
