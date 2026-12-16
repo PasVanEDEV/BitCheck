@@ -19,6 +19,12 @@ Fijn dat u wilt helpen! Een paar afspraken houden het dashboard veilig en duidel
 - Apps Script-aanroepen blijven "simple requests" (geen eigen headers, anders CORS-preflight).
 - Tabbladen die de website leest: eerst schrijven, daarna oude rijen wissen (`schrijfRijen_`), nooit eerst leegmaken.
 
+## Een beurs toevoegen
+
+Zie [docs/aanbieder-toevoegen.md](docs/aanbieder-toevoegen.md). Kort: één bestand `apps-script/aanbieder-<naam>.gs`
+volgens het contract in `apps-script/aanbieders.gs`, met een test met verzonnen antwoorden. Code buiten de
+aanbieder praat nooit rechtstreeks met een beurs. Sleutels met alleen leesrechten.
+
 ## Testen
 
 ```bash

@@ -30,6 +30,7 @@ function omgeving(fout) {
     const Utilities = { formatDate: () => '15-12-2026 09:03' };
     const verstuurWachtrij_ = () => {};
     const stuurMailStil_ = (onderwerp) => { mails.push(onderwerp); };
+    const beursNaam_ = () => 'Bitvavo';
     const syncBitvavoIntern_ = () => { if (fout) throw new Error(fout); };
     ${pakFunctie(codeGs, 'syncBitvavo')}
     ${pakFunctie(codeGs, 'syncBitvavoMetBewaking_')}

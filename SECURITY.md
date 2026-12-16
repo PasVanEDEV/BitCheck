@@ -12,6 +12,6 @@ Beschrijf wat u vond, hoe het te herhalen is en wat de gevolgen kunnen zijn. U k
   issue/pull request. Alles wat persoonlijk is, hoort in de Scripteigenschappen van uw eigen Apps Script.
 - Bitvavo-sleutel voor het dashboard: alleen **Bekijken**. Sleutel voor de Nachtladder: **Bekijken + Handelen**,
   nooit **Opnemen**.
-- Denkt u dat uw `DASHBOARD_TOKEN` is uitgelekt? Kies in de sheet menu **Bitvavo → Nieuwe toegangscode maken…**:
+- Denkt u dat uw `DASHBOARD_TOKEN` is uitgelekt? Kies in de sheet menu **BitCheck → Nieuwe toegangscode maken…**:
   alle apparaten worden dan ontkoppeld.
 - Deel uw herstelzin (seed phrase) nooit met iemand.

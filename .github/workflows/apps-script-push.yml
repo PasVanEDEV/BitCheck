@@ -34,7 +34,7 @@ jobs:
         if: env.HEEFT_LOGIN == 'true'
         run: |
           node --test tests/*.test.mjs
-          node -e "for (const f of ['Code.gs','nachtladder.gs','installatie.gs']) new Function(require('fs').readFileSync('apps-script/'+f,'utf8'))"
+          node -e "const fs=require('fs');const p=require('path');const gs=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?gs(p.join(d,e.name)):e.name.endsWith('.gs')?[p.join(d,e.name)]:[]);for (const f of gs('apps-script')) new Function(fs.readFileSync(f,'utf8'))"
       - run: npm install -g @google/clasp@2.4.2
         if: env.HEEFT_LOGIN == 'true'
       - name: Inloggegevens klaarzetten

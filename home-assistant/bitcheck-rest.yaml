@@ -1,7 +1,7 @@
 # BitCheck in Home Assistant — plakken in configuration.yaml (zie README.md in deze map).
 # Staat er in configuration.yaml al een regel "rest:", zet dan alleen de twee blokken
 # die met "  - resource" beginnen eronder (niet nog een keer "rest:").
-# De sleutel staat NIET hier maar in secrets.yaml (regel bitcheck_url, uit de sheet: menu Bitvavo → Sleutel voor Home Assistant).
+# De sleutel staat NIET hier maar in secrets.yaml (regel bitcheck_url, uit de sheet: menu BitCheck → Sleutel voor Home Assistant).
 rest:
   # Cijfers uit de sheet (Apps Script, meekijk-sleutel), elke 2 minuten
   - resource: !secret bitcheck_url

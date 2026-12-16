@@ -29,6 +29,7 @@ vm.runInContext(
   ['UITHAAL_DALING_PCT', 'UITHAAL_RESET_PCT', 'UITHAAL_MARGE_PCT', 'UITHAAL_MARGE_MIN'].map((n) => `const ${n} = ${constante(n)};`).join('\n') + `
   function eurTekst_(v) { return '€ ' + Math.round(v); }
   function stuurMail_(onderwerp) { mails.push(onderwerp); }
+  function beursNaam_() { return 'Bitvavo'; }
   function uithaalInstelling_() {
     const m = uithaalMarge_(BEDRAG);
     return { bedrag: BEDRAG, marge: m, grens: BEDRAG + m, reset: BEDRAG * UITHAAL_RESET_PCT };

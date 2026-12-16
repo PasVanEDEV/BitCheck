@@ -288,7 +288,13 @@
   const UITHAAL_MARGE_PCT = 0.10;  // marge 10% van het bedrag ...
   const UITHAAL_MARGE_MIN = 20;    // ... maar minstens € 20
   const UITHAAL_RESET_PCT = 0.75;
-  const BITVAVO_SITE = 'https://account.bitvavo.com/';
+  // Naam en website van de beurs (uit het script: overzicht.aanbieder, zie aanbieders.gs). Ouder script: Bitvavo.
+  function beurs() {
+    const a = state.data?.overzicht?.aanbieder;
+    if (!a || typeof a !== 'object') return { naam: 'Bitvavo', website: 'https://account.bitvavo.com/' };
+    const website = /^https:\/\//.test(String(a.website || '')) ? String(a.website) : '';
+    return { naam: String(a.naam || 'de beurs'), website };
+  }
   const UITHAAL_DALING = 0.03;
 
   /** Veiligheidsmarge bij een bedrag (zelfde formule als uithaalMarge_() in het script). */
@@ -316,8 +322,8 @@
     return { o, koers, bedrag, grens, daling, over, grensKoers, fase, piek, verkoopKoers };
   }
 
-  const knopBitvavo = `<a href="${BITVAVO_SITE}" target="_blank" rel="noopener noreferrer"
-          class="mt-4 inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[52px] px-6 rounded-xl bg-up text-white text-lg font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Naar Bitvavo ↗</a>`;
+  const knopBeurs = () => !beurs().website ? '' : `<a href="${esc(beurs().website)}" target="_blank" rel="noopener noreferrer"
+          class="mt-4 inline-flex items-center justify-center gap-2 w-full sm:w-auto min-h-[52px] px-6 rounded-xl bg-up text-white text-lg font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Naar ${esc(beurs().naam)} ↗</a>`;
   const knopAanpassen = (bedrag) => !isHoofd() ? '' : `<button type="button" data-action="uithaal-instel"
           class="mt-3 min-h-[44px] px-1 text-sm font-semibold underline underline-offset-2 text-ink-400 hover:text-ink-950" aria-label="Bedrag aanpassen, nu ${eur0(bedrag)}">Bedrag aanpassen</button>`;
 
@@ -336,10 +342,10 @@
         <p class="text-lg sm:text-xl font-bold text-up">💶 Nu verkopen: haal ${eur0(nu)} uit</p>
         <p class="mt-1.5 text-ink-300">De prijs is van de hoogste stand (<span class="num">${eur0(piek)}</span>) aan het zakken. Dit is een goed moment om het zakgeld vast te zetten.</p>
         <ol class="mt-3 space-y-1.5 text-ink-300 list-decimal pl-5">
-          <li>Verkoop in de Bitvavo-app voor <b class="num">${eur0(nu)}</b> aan Bitcoin.</li>
+          <li>Verkoop bij ${esc(beurs().naam)} voor <b class="num">${eur0(nu)}</b> aan Bitcoin.</li>
           <li>Maak de euro's over naar uw bankrekening.</li>
         </ol>
-        ${knopBitvavo}
+        ${knopBeurs()}
         <p class="mt-3 text-sm uitleg">Uw Bitcoin is nu <span class="num">${eur0(over)}</span> meer waard dan uw inleg. Uw inleg blijft gewoon staan. U krijgt hierover ook een e-mail.</p>`;
       return;
     }
@@ -356,7 +362,7 @@
           <div class="rounded-xl bg-white border border-line p-2"><p class="uitleg">Hoogste</p><p class="num font-bold">${eur0(piek)}</p></div>
           <div class="rounded-xl bg-white border border-up/40 p-2"><p class="uitleg">Verkopen bij</p><p class="num font-bold text-up">${eur0(verkoopKoers)}</p></div>
         </div>
-        ${knopBitvavo}
+        ${knopBeurs()}
         <p class="mt-3 text-sm uitleg">"Verkopen bij" ligt ${pct(daling)} onder de hoogste prijs, maar nooit lager dan <span class="num">${eur0(grensKoers)}</span> (${eur0(bedrag)} + ${eur0(marge)} marge).</p>
         ${knopAanpassen(bedrag)}`;
       return;
@@ -480,7 +486,7 @@
       <div class="rij"><span class="text-ink-300">${v.d ? v.d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</span><span class="num font-semibold text-up">+${eur(v.eur)}</span></div>`).join('');
     const eerderRij = eerder > 0.005 ? `<div class="rij"><span class="text-ink-300">Eerder uitgehaald</span><span class="num font-semibold">${eur(eerder)}</span></div>` : '';
     const bitvavoRij = opBitvavo > 0.005
-      ? `<div class="mt-3 rounded-xl bg-amber-50 border border-warn/30 px-3.5 py-3 text-sm text-amber-900">💡 Er staat nog <b class="num">${eur(opBitvavo)}</b> op uw Bitvavo-rekening (verkocht, nog niet naar de bank). Maak het over in de Bitvavo-app, dan telt het hier mee.</div>`
+      ? `<div class="mt-3 rounded-xl bg-amber-50 border border-warn/30 px-3.5 py-3 text-sm text-amber-900">💡 Er staat nog <b class="num">${eur(opBitvavo)}</b> op uw rekening bij ${esc(beurs().naam)} (verkocht, nog niet naar de bank). Maak het over naar uw bank, dan telt het hier mee.</div>`
       : '';
     $('zgLijst').innerHTML = ((rijen || eerderRij)
       ? `<p class="font-semibold text-ink-950 mb-1">${opnames ? 'Naar de bank overgemaakt' : 'Keer voor keer'}</p>${rijen}${eerderRij}`
@@ -577,7 +583,7 @@
     const duur = min < 120 ? `${min} minuten` : min < 48 * 60 ? `${Math.round(min / 60)} uur` : `${Math.round(min / 1440)} dagen`;
     const fout = o.syncFout ? String(o.syncFout).replace(/[<>&"]/g, '') : '';
     el.innerHTML = `<p class="font-bold">⚠️ De gegevens zijn al ${duur} niet bijgewerkt</p>
-      <p class="mt-1 text-sm">Laatst bijgewerkt: <span class="num">${String(o.laatstGesynchroniseerd).replace(/[<>&"]/g, '')}</span>. De bedragen kunnen daardoor verouderd zijn (de live prijs klopt wel). ${fout ? 'Melding van het script: ' + fout : 'Waarschijnlijk is het ophalen bij Bitvavo even gestopt.'}</p>`;
+      <p class="mt-1 text-sm">Laatst bijgewerkt: <span class="num">${String(o.laatstGesynchroniseerd).replace(/[<>&"]/g, '')}</span>. De bedragen kunnen daardoor verouderd zijn (de live prijs klopt wel). ${fout ? 'Melding van het script: ' + fout : 'Waarschijnlijk is het ophalen bij ' + esc(beurs().naam) + ' even gestopt.'}</p>`;
     el.classList.remove('hidden');
   }
 
@@ -619,7 +625,7 @@
     setText('opgenomenBank', eur(o.opgenomenBank));
     setText('aantalBtc', isNum(o.aantalBtc) ? fmtBtc.format(o.aantalBtc) + ' BTC' : '—');
 
-    // Verdeling Trezor / Bitvavo (alleen als het script trezorBtc meestuurt)
+    // Verdeling Trezor / beurs (alleen als het script trezorBtc meestuurt)
     const heeftTrezor = isNum(o.trezorBtc) && isNum(o.aantalBtc);
     $('verdeling').classList.toggle('hidden', !heeftTrezor);
     if (heeftTrezor) {
@@ -634,6 +640,10 @@
   function render(data) {
     state.data = data;
     const o = data.overzicht;
+    document.querySelectorAll('[data-beurs]').forEach((el) => {
+      const n = beurs().naam;
+      el.textContent = el.dataset.beurs === 'hoofd' ? n.charAt(0).toUpperCase() + n.slice(1) : n;
+    });
 
     renderStatus();
     renderUithaal();
@@ -1093,10 +1103,10 @@
               : `✅ U kunt ${eur0(bedrag)} uithalen`}</p>
             <p class="text-lg sm:text-2xl lg:text-xl text-ink-300 mt-1.5 leading-snug">${nu
               ? `De prijs zakt van de hoogste stand. Verkoop voor <b class="num text-ink-950">${eur0(bedrag)}</b> aan Bitcoin en zet het op de bank.`
-              : `Uw Bitcoin is <b class="num text-ink-950">${eur0(over)}</b> meer waard dan uw inleg. Verkoop voor <b class="num text-ink-950">${eur0(bedrag)}</b> in Bitvavo, of wacht op het seintje “nu verkopen” bij <b class="num text-ink-950">${eur0(verkoopKoers)}</b>.`}</p>
+              : `Uw Bitcoin is <b class="num text-ink-950">${eur0(over)}</b> meer waard dan uw inleg. Verkoop voor <b class="num text-ink-950">${eur0(bedrag)}</b> bij ${esc(beurs().naam)}, of wacht op het seintje “nu verkopen” bij <b class="num text-ink-950">${eur0(verkoopKoers)}</b>.`}</p>
           </div>
-          <a href="${BITVAVO_SITE}" target="_blank" rel="noopener noreferrer"
-            class="shrink-0 inline-flex items-center justify-center gap-2 min-h-[60px] px-7 rounded-2xl bg-up text-white text-xl sm:text-2xl font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Naar Bitvavo ↗</a>
+          ${!beurs().website ? '' : `<a href="${esc(beurs().website)}" target="_blank" rel="noopener noreferrer"
+            class="shrink-0 inline-flex items-center justify-center gap-2 min-h-[60px] px-7 rounded-2xl bg-up text-white text-xl sm:text-2xl font-bold hover:opacity-90 focus:outline-none focus-visible:ring-4 focus-visible:ring-up/40">Naar ${esc(beurs().naam)} ↗</a>`}
         </div>`;
     }
     balk.classList.toggle('hidden', !alert);
@@ -1635,10 +1645,10 @@
     totaleWinst: '"Wat het nu waard is" min "wat we erin hebben gestopt". Groen = winst, rood = verlies. Dit verandert elke dag mee met de prijs.',
     waardeBtc: 'Wat de Bitcoin die we nu nog hebben waard is als we alles vandaag zouden verkopen.',
     opgenomenBank: 'Geld dat we al hebben verdiend door een klein beetje Bitcoin met winst te verkopen. Dit staat veilig op de bank.',
-    aantalBtc: 'Hoeveel Bitcoin we hebben. Een deel ligt veilig op de Trezor (een soort digitale kluis), een deel op Bitvavo.',
+    aantalBtc: 'Hoeveel Bitcoin we hebben. Een deel ligt veilig op de Trezor (een soort digitale kluis), een deel op de beurs.',
     trezor: 'De Trezor is een klein apparaatje dat werkt als digitale kluis. Bitcoin hierop is offline en extra veilig. Dit deel blijft staan.',
-    bitvavo: 'Het deel dat op Bitvavo staat. Hiermee worden de klaargezette opdrachten automatisch uitgevoerd (bijkopen en winst nemen).',
-    liveKoers: 'Bitcoin heeft, net als goud, steeds een andere prijs. Dit is wat 1 hele Bitcoin nu kost bij Bitvavo. De prijs en de grafiek worden elke 30 seconden vanzelf bijgewerkt.',
+    bitvavo: 'Het deel dat op de beurs staat. Hiermee kunt u kopen en verkopen.',
+    liveKoers: 'Bitcoin heeft, net als goud, steeds een andere prijs. Dit is wat 1 hele Bitcoin nu kost (koers van Bitvavo, een grote beurs in Europa). De prijs en de grafiek worden elke 30 seconden vanzelf bijgewerkt.',
   };
 
 
@@ -1794,7 +1804,7 @@
       const d = await fetchData(url, token, { actie: 'alleenhoofd' }, { ruw: true });
       if (d.error || !/^[a-f0-9]{64}$/.test(d.token || '')) throw new Error(d.error || 'Het lukte niet.');
       store.set(LS_TOKEN, d.token);
-      if (getConfig().token !== d.token) throw new Error('Dit apparaat kon de nieuwe code niet bewaren. Maak in de sheet een nieuwe toegangscode (menu Bitvavo → Nieuwe toegangscode).');
+      if (getConfig().token !== d.token) throw new Error('Dit apparaat kon de nieuwe code niet bewaren. Maak in de sheet een nieuwe toegangscode (menu BitCheck → Nieuwe toegangscode).');
       state.bewaardOp = Date.now();
       setTestResult('info', 'Klaar: alleen dit apparaat is nu hoofdapparaat. Andere apparaten met de oude toegangscode werken niet meer; koppel ze opnieuw met "Nieuw apparaat koppelen (code)".');
       load({ silent: true });

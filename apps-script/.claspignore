@@ -2,4 +2,6 @@
 !Code.gs
 !nachtladder.gs
 !installatie.gs
+!aanbieders.gs
+!aanbieder-*.gs
 !appsscript.json

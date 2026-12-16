@@ -302,3 +302,13 @@ test('beveiliging met DRY_RUN: waarschuwing in het log, berekening toch zichtbaa
   assert.ok(o.log.some((t) => /DRY_RUN: Er is BTC naar Bitvavo gestuurd/.test(t)));
   assert.ok(o.log.some((t) => /Stap 1: verkoop/.test(t)));
 });
+
+test('andere beurs (AANBIEDER ≠ bitvavo): ladder plaatst niets en doet geen enkel verzoek, ook met DRY_RUN uit', () => {
+  const o = omgeving({ props: { AANBIEDER: 'handmatig', DRY_RUN: 'false', BITVAVO_TRADE_API_KEY: 'k', BITVAVO_TRADE_API_SECRET: 's' } });
+  o.api.plaatsNachtladder();
+  assert.equal(o.aanroepen.length, 0);
+  assert.ok(o.log.some((t) => /alleen met Bitvavo/.test(t)), o.log.join('\n'));
+  const b = omgeving({ props: { AANBIEDER: 'Bitvavo', BITVAVO_TRADE_API_KEY: 'k', BITVAVO_TRADE_API_SECRET: 's' } });
+  b.api.plaatsNachtladder();
+  assert.ok(b.aanroepen.length > 0, 'hoofdletters in AANBIEDER: gewoon Bitvavo');
+});

@@ -22,7 +22,7 @@ jobs:
       - name: Syntax van app.js en Code.gs
         run: |
           node --check app.js
-          node -e "for (const f of ['Code.gs','nachtladder.gs','installatie.gs']) new Function(require('fs').readFileSync('apps-script/'+f,'utf8'))"
+          node -e "const fs=require('fs');const p=require('path');const gs=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?gs(p.join(d,e.name)):e.name.endsWith('.gs')?[p.join(d,e.name)]:[]);for (const f of gs('apps-script')) new Function(fs.readFileSync(f,'utf8'))"
       - name: tw.css is bijgewerkt (npm run css)
         run: |
           npm ci --ignore-scripts --no-audit --no-fund

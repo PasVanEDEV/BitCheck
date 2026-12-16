@@ -16,8 +16,8 @@
  *     (NOOIT "Opnemen"), het liefst met IP-whitelist uit. De bestaande sleutel blijft alleen "Bekijken".
  *  2. Apps Script → Projectinstellingen → Scripteigenschappen: BITVAVO_TRADE_API_KEY,
  *     BITVAVO_TRADE_API_SECRET, BITVAVO_OPERATOR_ID (een eigen getal, bv. 1001) en DRY_RUN = true.
- *  3. Menu Bitvavo → Nachtladder plaatsen: bekijk in Uitvoeringen (Logger) welke orders het zouden worden.
- *  4. Klopt het: DRY_RUN = false en menu Bitvavo → Nacht-triggers activeren (21:00 / 07:30).
+ *  3. Menu BitCheck → Nachtladder plaatsen: bekijk in Uitvoeringen (Logger) welke orders het zouden worden.
+ *  4. Klopt het: DRY_RUN = false en menu BitCheck → Nacht-triggers activeren (21:00 / 07:30).
  *  Tijden: NACHTLADDER_PLAATS_UUR/_MIN en NACHTLADDER_ANNULEER_UUR/_MIN (Google start binnen ±15 min).
  *  Na het veranderen van een tijd: het menu-item opnieuw kiezen (vervangt de oude triggers).
  */
@@ -137,7 +137,7 @@ function nachtladderInleg_() {
  * Beveiliging tegen een verouderd Trezor-getal: TREZOR_BTC staat vast in het script. Wordt er BTC naar
  * Bitvavo gestuurd (bijv. van de Trezor), dan telt het script die dubbel en zou de ladder te goedkoop
  * verkopen. Daarom: elke BTC-storting op Bitvavo ná NACHTLADDER_STORTING_OK (ms) stopt de ladder tot de
- * gebruiker via menu Bitvavo → "Nachtladder: BTC-storting verwerkt" bevestigt dat het Trezor-getal klopt.
+ * gebruiker via menu BitCheck → "Nachtladder: BTC-storting verwerkt" bevestigt dat het Trezor-getal klopt.
  * Eerste keer (eigenschap ontbreekt): vanaf nu tellen. Lukt het ophalen niet: dan ook niets plaatsen.
  * @return {Array<{tijd:number, btc:number}>} stortingen die nog niet zijn bevestigd
  */
@@ -171,7 +171,16 @@ function nachtladderOpenVerkopen_(s) {
 function nachtladderLog_(tekst) { Logger.log('[Nachtladder] ' + tekst); console.log('[Nachtladder] ' + tekst); }
 
 /** Avond (trigger, ±21:00) of menu: de ladder plaatsen. */
+/** De Nachtladder werkt alleen met Bitvavo (orderregels, operatorId, stortingscontrole). */
+function nachtladderAlleenBitvavo_() {
+  const a = String(PropertiesService.getScriptProperties().getProperty('AANBIEDER') || 'bitvavo').trim().toLowerCase();
+  if (a === 'bitvavo') return true;
+  nachtladderLog_('De Nachtladder werkt alleen met Bitvavo (AANBIEDER = ' + a + '). Er is niets geplaatst.');
+  return false;
+}
+
 function plaatsNachtladder() {
+  if (!nachtladderAlleenBitvavo_()) return;
   const slot = LockService.getDocumentLock() || LockService.getScriptLock();
   if (!slot.tryLock(20000)) { nachtladderLog_('Nachtladder loopt al; deze keer overgeslagen.'); return; }
   const dry = nachtladderDryRun_();
@@ -193,7 +202,7 @@ function plaatsNachtladder() {
           stuurMail_('BitCheck: Nachtladder gepauzeerd (BTC-storting)', tekst + '\n\n' +
             'De Nachtladder plaatst geen orders tot dit is opgelost:\n' +
             '1. Pas de Scripteigenschap TREZOR_BTC aan aan wat er nu echt op de Trezor staat.\n' +
-            '2. Kies daarna in de sheet menu Bitvavo → "Nachtladder: BTC-storting verwerkt".');
+            '2. Kies daarna in de sheet menu BitCheck → "Nachtladder: BTC-storting verwerkt".');
           props.setProperty('NACHTLADDER_STORTING_GEMELD', String(laatste));
         }
         return;
@@ -317,6 +326,7 @@ function annuleerNachtladder() {
 
 /** Menu: dagelijkse triggers (plaatsen 's avonds, annuleren 's ochtends), oude eerst weg. */
 function installeerNachtladderTriggers() {
+  if (!nachtladderAlleenBitvavo_()) return;
   ScriptApp.getProjectTriggers().forEach(function (t) {
     const f = t.getHandlerFunction();
     if (f === 'plaatsNachtladder' || f === 'annuleerNachtladder') ScriptApp.deleteTrigger(t);

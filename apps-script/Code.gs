@@ -23,9 +23,10 @@ const UITHAAL_RESET_PCT = 0.75;  // Nieuw seintje pas nadat het overschot eerst 
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Bitvavo')
+    .createMenu('BitCheck')
     .addItem('Sheet klaarmaken (eerste keer)', 'maakSheetKlaar')
     .addItem('Nu verversen', 'syncBitvavo')
+    .addItem('Aanbieder testen', 'testAanbieder')
     .addItem('Koersalarm instellen…', 'koersAlarmInstellen')
     .addItem('Tabblad Dashboard bijwerken', 'werkDashboardBij')
     .addItem('Nu een reservekopie mailen', 'mailReservekopie')
@@ -69,7 +70,7 @@ function syncBitvavoMetBewaking_(volledig) {
       props.deleteProperty('SYNC_FOUT_SINDS');
       props.deleteProperty('SYNC_FOUT');
       props.deleteProperty('SYNC_FOUT_GEMAILD');
-      if (gemaild) stuurMailStil_('Bitcoin-dashboard werkt weer', 'Het ophalen van de gegevens bij Bitvavo werkt weer. De cijfers op het dashboard zijn weer actueel.', 'hersteld');
+      if (gemaild) stuurMailStil_('Bitcoin-dashboard werkt weer', 'Het ophalen van de gegevens bij ' + beursNaam_() + ' werkt weer. De cijfers op het dashboard zijn weer actueel.', 'hersteld');
     }
   } catch (e) {
     const nu = Date.now();
@@ -80,10 +81,10 @@ function syncBitvavoMetBewaking_(volledig) {
     if (nu - sinds >= 30 * 60 * 1000 && !props.getProperty('SYNC_FOUT_GEMAILD')) {
       props.setProperty('SYNC_FOUT_GEMAILD', String(nu));
       stuurMailStil_('Let op: Bitcoin-dashboard wordt niet bijgewerkt',
-        'Het ophalen van de gegevens bij Bitvavo lukt al meer dan een half uur niet. De bedragen op het dashboard zijn daardoor verouderd (de live prijs klopt wel).\n\n' +
+        'Het ophalen van de gegevens bij ' + beursNaam_() + ' lukt al meer dan een half uur niet. De bedragen op het dashboard zijn daardoor verouderd (de live prijs klopt wel).\n\n' +
         'Melding: ' + melding + '\n\n' +
-        'Vaak lost dit zichzelf op, bijvoorbeeld na een storing bij Bitvavo of Google. U krijgt een mail zodra het weer werkt.\n' +
-        'Blijft het langer dan een dag zo? Dan is de Bitvavo-sleutel misschien verlopen.', 'storing');
+        'Vaak lost dit zichzelf op, bijvoorbeeld na een storing bij ' + beursNaam_() + ' of Google. U krijgt een mail zodra het weer werkt.\n' +
+        'Blijft het langer dan een dag zo? Dan is de API-sleutel van ' + beursNaam_() + ' misschien verlopen.', 'storing');
     }
     throw e;
   }
@@ -91,12 +92,7 @@ function syncBitvavoMetBewaking_(volledig) {
 
 function syncBitvavoIntern_(volledig) {
   const props = PropertiesService.getScriptProperties();
-  const apiKey = props.getProperty('BITVAVO_API_KEY');
-  const apiSecret = props.getProperty('BITVAVO_API_SECRET');
-
-  if (!apiKey || !apiSecret) {
-    throw new Error('Stel eerst BITVAVO_API_KEY en BITVAVO_API_SECRET in bij Projectinstellingen -> Scripteigenschappen.');
-  }
+  const beurs = aanbieder_(); // zie aanbieders.gs (Scripteigenschap AANBIEDER)
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
@@ -104,21 +100,13 @@ function syncBitvavoIntern_(volledig) {
   // 1. Live BTC/EUR koers ophalen
   const priceRes = UrlFetchApp.fetch('https://api.bitvavo.com/v2/ticker/price?market=BTC-EUR');
   const liveKoers = parseFloat(JSON.parse(priceRes.getContentText()).price);
-  if (!(liveKoers > 0)) throw new Error('Bitvavo gaf geen geldige koers terug.');
+  if (!(liveKoers > 0)) throw new Error('De koersbron (openbare marktdata van Bitvavo) gaf geen geldige koers terug.');
 
-  // 2. Actueel Bitvavo BTC-saldo ophalen (beschikbaar + in open orders)
-  const balances = bitvavoPrivateGet_('/v2/balance?symbol=BTC', apiKey, apiSecret);
-  let bitvavoBtc = 0;
-  if (Array.isArray(balances) && balances.length > 0) {
-    bitvavoBtc = parseFloat(balances[0].available || 0) + parseFloat(balances[0].inOrder || 0);
-  }
-
-  // Euro-saldo op Bitvavo (verkocht maar nog niet naar de bank)
-  let eurSaldo = null;
-  try {
-    const eb = bitvavoPrivateGet_('/v2/balance?symbol=EUR', apiKey, apiSecret);
-    eurSaldo = Array.isArray(eb) && eb.length ? (parseFloat(eb[0].available) || 0) + (parseFloat(eb[0].inOrder) || 0) : 0;
-  } catch (e) { Logger.log('Euro-saldo ophalen mislukt: ' + e); }
+  // 2. Saldo op de beurs (BTC: beschikbaar + in open orders; euro's: verkocht maar nog niet naar de bank)
+  const saldoBeurs = beurs.saldo();
+  const bitvavoBtc = Number(saldoBeurs && saldoBeurs.btc);
+  if (!(bitvavoBtc >= 0)) throw new Error(beurs.naam + ' gaf geen geldig BTC-saldo terug.');
+  const eurSaldo = typeof saldoBeurs.eur === 'number' && isFinite(saldoBeurs.eur) ? saldoBeurs.eur : null;
 
   // Zware ronde (orders, transacties, tabbladen): om de ZWARE_RONDE_MIN minuten, of meteen als een saldo
   // veranderd is (kopen, verkopen, opnemen), of bij handmatig verversen. De rest gebeurt elke minuut.
@@ -142,37 +130,33 @@ function syncBitvavoIntern_(volledig) {
   sheet.getRange('B18').setValue(Utilities.formatDate(nu, 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm'));
 
   if (zwaar) {
-    // 3. Afgehandelde verkooporders sinds 12 dec 2026 ophalen + mailmelding bij nieuwe order
-    const startTimestamp = new Date('2026-12-12T00:00:00Z').getTime();
-    const orders = bitvavoPrivateGet_('/v2/orders?market=BTC-EUR&start=' + startTimestamp, apiKey, apiSecret);
+    // 3. Afgehandelde verkooporders + mailmelding bij een nieuwe order
+    const orders = beurs.afgerondeVerkopen(TRANSACTIES_VANAF.getTime());
 
     const notifiedIds = JSON.parse(props.getProperty('NOTIFIED_SELL_ORDER_IDS') || '[]');
     const nieuweUitgevoerdeOrders = [];
     const afgehandeldeOrders = [];
     let extraVerkochtNetto = 0;
 
-    if (Array.isArray(orders)) {
-      orders.forEach(order => {
-        if (order.side === 'sell' && order.status === 'filled') {
-          const brutoEur = parseFloat(order.filledAmountQuote || 0);
-          const feeEur = parseFloat(order.feePaid || 0);
-          const nettoEur = brutoEur - feeEur;
-          const btc = parseFloat(order.filledAmount || 0);
-          const koers = btc > 0 ? brutoEur / btc : parseFloat(order.price || liveKoers);
-          const datumTijd = Utilities.formatDate(new Date(order.updated || order.created), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm');
+    (Array.isArray(orders) ? orders : []).forEach(order => {
+      const brutoEur = Number(order.brutoEur) || 0;
+      const feeEur = Number(order.kostenEur) || 0;
+      const nettoEur = brutoEur - feeEur;
+      const btc = Number(order.btc) || 0;
+      const koers = btc > 0 ? brutoEur / btc : (Number(order.prijs) || liveKoers);
+      const tijd = order.tijd instanceof Date ? order.tijd : new Date(order.tijd);
+      const datumTijd = Utilities.formatDate(tijd, 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm');
 
-          extraVerkochtNetto += nettoEur;
-          afgehandeldeOrders.push([datumTijd, 'Verkoop', koers, btc, brutoEur, feeEur, nettoEur, order.orderId]);
+      extraVerkochtNetto += nettoEur;
+      afgehandeldeOrders.push([datumTijd, 'Verkoop', koers, btc, brutoEur, feeEur, nettoEur, String(order.id)]);
 
-          // Alleen recente orders melden: de lijst met gemelde orders wordt ingekort (een Scripteigenschap mag max. 9 KB zijn)
-          const recent = Date.now() - new Date(order.updated || order.created).getTime() < 3 * 24 * 3600 * 1000;
-          if (recent && !notifiedIds.includes(order.orderId)) {
-            nieuweUitgevoerdeOrders.push({ id: order.orderId, btc: btc, koers: koers, netto: nettoEur });
-            notifiedIds.push(order.orderId);
-          }
-        }
-      });
-    }
+      // Alleen recente orders melden: de lijst met gemelde orders wordt ingekort (een Scripteigenschap mag max. 9 KB zijn)
+      const recent = Date.now() - tijd.getTime() < 3 * 24 * 3600 * 1000;
+      if (recent && !notifiedIds.includes(order.id)) {
+        nieuweUitgevoerdeOrders.push({ id: order.id, btc: btc, koers: koers, netto: nettoEur });
+        notifiedIds.push(order.id);
+      }
+    });
 
     // 4./6. Marktsignalen (14-daagse RSI & SMA200) en signaal (alleen nog voor de sheet)
     const { rsi, sma200 } = berekenMarktIndicatoren_();
@@ -181,9 +165,9 @@ function syncBitvavoIntern_(volledig) {
     else if (rsi <= 35) signaal = 'Oververkocht (RSI ≤ 35) — Dip / Bijkopen';
     else if (sma200 > 0 && liveKoers < sma200) signaal = 'Onder SMA200 — Voorzichtig / Dip-zone';
 
-    // Al naar de bank: start + euro-opnames daarna + euro's die nog op Bitvavo staan.
+    // Al naar de bank: start + euro-opnames daarna + euro's die nog op de beurs staan.
     // Zo telt elke verkoop mee, ook via de eenvoudige verkoopknop in de app.
-    const opgenomen = berekenOpgenomen_(apiKey, apiSecret, eurSaldo);
+    const opgenomen = berekenOpgenomen_(beurs, eurSaldo);
     // Lukt het ophalen niet, dan de vorige waarde laten staan (de oude berekening mist verkopen via de
     // eenvoudige knop en latere opnames); alleen als B7 nog leeg is die oude berekening als begin.
     if (opgenomen !== null) sheet.getRange('B7').setValue(opgenomen);
@@ -194,17 +178,17 @@ function syncBitvavoIntern_(volledig) {
     SpreadsheetApp.flush();
 
     // 8. Openstaande en afgehandelde orders bijwerken
-    syncOpenstaandeOrders_(ss, apiKey, apiSecret, liveKoers);
+    syncOpenstaandeOrders_(ss, beurs, liveKoers);
     syncAfgehandeldeOrders_(ss, afgehandeldeOrders);
 
     // Alle transacties (aankopen, verkopen, stortingen, opnames) in tabblad 'Transacties'
     let historieOk = false; // true = verkoopmails gaan via de rekeninggeschiedenis
-    try { historieOk = syncTransacties_(ss, apiKey, apiSecret); } catch (e) { Logger.log('Transacties bijwerken mislukt: ' + e); }
+    try { historieOk = syncTransacties_(ss, beurs); } catch (e) { Logger.log('Transacties bijwerken mislukt: ' + e); }
 
     // 11. E-mailmelding sturen bij nieuw uitgevoerde verkooporders
     if (nieuweUitgevoerdeOrders.length > 0) {
       props.setProperty('NOTIFIED_SELL_ORDER_IDS', JSON.stringify(notifiedIds.slice(-MAX_GEMELDE_IDS)));
-      if (!historieOk) stuurVerkoopMail_(nieuweUitgevoerdeOrders, sheet); // anders al gemeld via de rekeninggeschiedenis
+      if (!historieOk) stuurVerkoopMail_(nieuweUitgevoerdeOrders, sheet, beurs.naam); // anders al gemeld via de rekeninggeschiedenis
     }
   }
   SpreadsheetApp.flush();
@@ -346,11 +330,11 @@ function berekenMarktIndicatoren_() {
   return { rsi: Math.round(rsi * 10) / 10, sma200: sma200 };
 }
 
-function syncOpenstaandeOrders_(ss, apiKey, apiSecret, liveKoers) {
+function syncOpenstaandeOrders_(ss, beurs, liveKoers) {
   const orderSheet = ss.getSheetByName('Openstaande Orders');
   if (!orderSheet) return;
 
-  const openOrders = bitvavoPrivateGet_('/v2/ordersOpen?market=BTC-EUR', apiKey, apiSecret);
+  const openOrders = beurs.openOrders();
 
   if (!Array.isArray(openOrders) || openOrders.length === 0) {
     schrijfRijen_(orderSheet, [['Geen openstaande BTC-EUR orders gevonden', '', '', '', '', '']], 6);
@@ -359,12 +343,12 @@ function syncOpenstaandeOrders_(ss, apiKey, apiSecret, liveKoers) {
 
   const rows = openOrders
     .map(order => {
-      const type = order.side === 'sell' ? 'Verkoop' : 'Koop';
-      const limietPrijs = parseFloat(order.price || 0);
-      const aantalBtc = parseFloat(order.amountRemaining || order.amount || 0);
+      const type = order.kant === 'verkoop' ? 'Verkoop' : 'Koop';
+      const limietPrijs = Number(order.prijs) || 0;
+      const aantalBtc = Number(order.btc) || 0;
       const waardeEur = limietPrijs * aantalBtc;
       const afstandPct = liveKoers > 0 ? (limietPrijs - liveKoers) / liveKoers : 0;
-      const status = order.status === 'partiallyFilled' ? 'Deels uitgevoerd' : 'Open';
+      const status = order.deels ? 'Deels uitgevoerd' : 'Open';
       return [type, limietPrijs, aantalBtc, waardeEur, afstandPct, status];
     })
     .sort((a, b) => a[1] - b[1]);
@@ -372,47 +356,19 @@ function syncOpenstaandeOrders_(ss, apiKey, apiSecret, liveKoers) {
   schrijfRijen_(orderSheet, rows, 6);
 }
 
-function stuurVerkoopMail_(nieuweOrders, sheet) {
+function stuurVerkoopMail_(nieuweOrders, sheet, naam) {
   SpreadsheetApp.flush();
   const totaleWinstEur = sheet.getRange('B9').getDisplayValue();
   const totaleWinstPct = sheet.getRange('B10').getDisplayValue();
 
-  let tekst = 'Er is een Bitvavo verkooporder uitgevoerd:\n\n';
+  let tekst = 'Er is een verkooporder uitgevoerd op ' + naam + ':\n\n';
   nieuweOrders.forEach(o => {
     tekst += `- Verkocht: ${o.btc.toFixed(8)} BTC op € ${o.koers.toFixed(2)}\n`;
     tekst += `  Netto opbrengst: € ${o.netto.toFixed(2)}\n\n`;
   });
   tekst += `Actuele totale winst in je dashboard: ${totaleWinstEur} (${totaleWinstPct})\n`;
 
-  stuurMailStil_('Bitvavo: Verkooporder uitgevoerd', tekst, 'verkoop');
-}
-
-function bitvavoPrivateGet_(path, apiKey, apiSecret) {
-  const timestamp = Date.now().toString();
-  const payload = timestamp + 'GET' + path;
-
-  const rawSig = Utilities.computeHmacSha256Signature(payload, apiSecret);
-  const signature = rawSig.map(b => ('0' + (b & 0xFF).toString(16)).slice(-2)).join('');
-
-  const options = {
-    method: 'get',
-    headers: {
-      'Bitvavo-Access-Key': apiKey,
-      'Bitvavo-Access-Signature': signature,
-      'Bitvavo-Access-Timestamp': timestamp,
-      'Bitvavo-Access-Window': '10000'
-    },
-    muteHttpExceptions: true
-  };
-
-  const response = UrlFetchApp.fetch('https://api.bitvavo.com' + path, options);
-  const code = response.getResponseCode();
-  const body = response.getContentText();
-
-  if (code !== 200) {
-    throw new Error('Bitvavo API fout (' + code + '): ' + body);
-  }
-  return JSON.parse(body);
+  stuurMailStil_(naam + ': Verkooporder uitgevoerd', tekst, 'verkoop');
 }
 
 // ===========================================================================
@@ -499,6 +455,11 @@ function doGet(e) {
   }
 }
 
+/** Naam en website van de beurs voor de website (nooit sleutels). */
+function aanbiederInfo_() {
+  try { const a = aanbieder_(); return { code: a.code, naam: a.naam, website: a.website }; } catch (e) { return { code: '', naam: 'de beurs', website: '' }; }
+}
+
 /** Maakt eenmalig een willekeurige DASHBOARD_TOKEN aan (overschrijft een bestaande niet). */
 function maakDashboardToken() {
   const props = PropertiesService.getScriptProperties();
@@ -546,6 +507,7 @@ function bouwDashboardData_() {
     jaardoel: jaardoel_(),
     kosten: kostenTotaal_(ss),
     eurSaldoBitvavo: Number(PropertiesService.getScriptProperties().getProperty('EUR_SALDO_BITVAVO')) || 0,
+    aanbieder: aanbiederInfo_(),
   };
 
   // Openstaande Orders: Type | Limietprijs | Aantal BTC | Waarde EUR | Afstand % | Status
@@ -624,7 +586,7 @@ function bouwDashboardData_() {
 //  - Hoofdapparaten zonder eigen sleutel vallen na APPARAAT_ACTIEF_DAGEN af uit de lijst; apparaten met
 //    een eigen sleutel blijven staan tot ze worden afgesloten (anders verliest een zelden gebruikte
 //    tablet zijn toegang). Een nooit gebruikte koppeling vervalt na APPARAAT_KOPPEL_MIN minuten.
-//  - Menu Bitvavo → Nieuwe toegangscode maakt de lijst leeg: dan werkt geen enkel oud apparaat meer.
+//  - Menu BitCheck → Nieuwe toegangscode maakt de lijst leeg: dan werkt geen enkel oud apparaat meer.
 // ===========================================================================
 const APPARAAT_ACTIEF_DAGEN = 30;   // hoofdapparaat zonder eigen sleutel: langer niet gezien = opruimen
 const APPARAAT_BIJWERKEN_MIN = 10;  // "laatst gezien" hooguit eens per 10 minuten wegschrijven
@@ -731,7 +693,7 @@ function meldApparaat_(e, rol) {
       (vervangen ? 'De oude koppeling van ' + naam + ' is daarbij afgesloten' + (vervangen > 1 ? ' (' + vervangen + ' stuks)' : '') + '.\n' : '') +
       '\nWas u dit zelf? Dan hoeft u niets te doen.\n' +
       'Was u dit niet? Open BitCheck op uw hoofdapparaat, tik op ⚙️ en tik bij dit apparaat op "Afsluiten". ' +
-      'Maak daarna in de sheet een nieuwe toegangscode (menu Bitvavo → Nieuwe toegangscode).');
+      'Maak daarna in de sheet een nieuwe toegangscode (menu BitCheck → Nieuwe toegangscode).');
   }
 }
 
@@ -768,7 +730,7 @@ function sluitApparaatAf_(id) {
 /**
  * Hoofdapparaat: alleen dit apparaat blijft hoofdapparaat. Maakt een nieuwe hoofdsleutel die alleen dit
  * apparaat terugkrijgt; andere apparaten met de oude hoofdsleutel werken niet meer (apparaten met een eigen
- * sleutel blijven werken). Lukt het opslaan op het apparaat niet: menu Bitvavo → Nieuwe toegangscode.
+ * sleutel blijven werken). Lukt het opslaan op het apparaat niet: menu BitCheck → Nieuwe toegangscode.
  */
 function alleenDitHoofdapparaat_(id) {
   const nieuw = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
@@ -782,7 +744,7 @@ function alleenDitHoofdapparaat_(id) {
     'De hoofdsleutel van BitCheck is zojuist vernieuwd. Alleen dit apparaat is nu hoofdapparaat: ' + naam + '.\n' +
     'Tijdstip: ' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm') + '.\n\n' +
     'Was u dit zelf? Dan hoeft u niets te doen.\n' +
-    'Was u dit niet? Maak dan meteen in de sheet een nieuwe toegangscode (menu Bitvavo → Nieuwe toegangscode) en koppel uw eigen apparaten opnieuw.');
+    'Was u dit niet? Maak dan meteen in de sheet een nieuwe toegangscode (menu BitCheck → Nieuwe toegangscode) en koppel uw eigen apparaten opnieuw.');
   return { token: nieuw };
 }
 
@@ -936,7 +898,7 @@ function controleerUithaalSeintje_(props, sheet, liveKoers, aantalBtc) {
       'U kunt nu veilig voor ' + eurTekst_(ins.bedrag) + ' verkopen: er zit nog ' + eurTekst_(overschot - ins.bedrag) + ' speling boven, en uw inleg blijft gewoon staan.\n\n' +
       'Tip: wacht eventueel nog even. Zolang de prijs stijgt, wordt het alleen maar meer.\n' +
       'Wij houden de hoogste prijs bij. Zakt de prijs ' + Math.round(UITHAAL_DALING_PCT * 100) + '% onder de hoogste stand (nu: bij ' + eurTekst_(verkoopBij) + ' per Bitcoin), dan krijgt u een tweede mail: "ALERT VERKOOP NU!".\n\n' +
-      'Wilt u niet wachten? Dan kunt u ook nu al verkopen in de Bitvavo-app.');
+      'Wilt u niet wachten? Dan kunt u ook nu al verkopen bij ' + beursNaam_() + '.');
     return;
   }
 
@@ -966,7 +928,7 @@ function stuurNuVerkopenMail_(piek, liveKoers, overschot, ins, snel) {
     'De prijs van Bitcoin zakt' + (snel ? ' snel' : '') + ' van de hoogste stand (' + eurTekst_(piek) + ') naar ' + eurTekst_(liveKoers) + '.\n' +
     (snel ? 'Het ging zo snel dat er nu minder over is dan ' + eurTekst_(ins.bedrag) + '. Wilt u toch iets vastzetten, dan kan dat nu.\n\n'
           : 'Dit is een goed moment om uw zakgeld vast te zetten.\n\n') +
-    'Zo doet u dat in de Bitvavo-app:\n' +
+    'Zo doet u dat bij ' + beursNaam_() + ':\n' +
     '1. Verkoop voor ' + eurTekst_(bedrag) + ' aan Bitcoin.\n' +
     "2. Maak de euro's over naar uw bankrekening.\n\n" +
     'Uw Bitcoin is nu ' + eurTekst_(overschot) + ' meer waard dan uw inleg. Uw inleg blijft gewoon staan.\n' +
@@ -1057,57 +1019,26 @@ function verstuurWachtrij_() {
 }
 
 // ===========================================================================
-// Tabblad "Transacties": alles wat Bitvavo aan transacties kent, nieuwste bovenaan.
+// Tabblad "Transacties": alles wat de beurs aan transacties kent, nieuwste bovenaan.
 //  - Aankopen en verkopen (BTC-EUR)
-//  - Euro's gestort (bank -> Bitvavo) en opgenomen (Bitvavo -> bank)
+//  - Euro's gestort (bank -> beurs) en opgenomen (beurs -> bank)
 //  - Bitcoin ontvangen en verzonden (bijv. naar de Trezor-kluis)
-// Wordt bij elke ophaalronde helemaal opnieuw geschreven; zelf iets invullen heeft dus geen zin.
+// Wordt bij elke ophaalronde helemaal opnieuw geschreven, behalve als de aanbieder geen transacties
+// levert (bijv. Handmatig): dan blijft het tabblad zoals het is.
+// Geeft true als de verkoopmails via deze lijst gaan (alle verkopen staan erin).
 // ===========================================================================
-function syncTransacties_(ss, apiKey, apiSecret) {
-  const lijst = (x) => (Array.isArray(x) ? x : []);
-  const status = (s) => ({ completed: 'Afgerond', awaiting_processing: 'In behandeling', awaiting_email_confirmation: 'Wacht op bevestiging', awaiting_bank_transfer_processing: 'In behandeling', processing: 'In behandeling', pending: 'In behandeling', canceled: 'Geannuleerd', cancelled: 'Geannuleerd', failed: 'Mislukt' }[s] || s || '');
-  const getal = (x) => { const n = parseFloat(x); return isFinite(n) ? n : 0; };
-  // Nieuwe bron: volledige rekeninggeschiedenis (ook verkopen via de eenvoudige knop),
-  // aangevuld met oudere regels uit de oude bronnen (die gaan verder terug in de tijd).
-  const historie = leesRekeninghistorie_(apiKey, apiSecret, status);
-  const rijen = [];
-
-  // 1. Aankopen en verkopen
-  lijst(bitvavoPrivateGet_('/v2/trades?market=BTC-EUR&limit=1000', apiKey, apiSecret)).forEach(t => {
-    const btc = getal(t.amount), koers = getal(t.price), bedrag = btc * koers;
-    let kosten = getal(t.fee);
-    if (t.feeCurrency && t.feeCurrency !== 'EUR') kosten = kosten * koers;
-    const verkoop = t.side === 'sell';
-    rijen.push([new Date(Number(t.timestamp)), verkoop ? 'Verkoop' : 'Aankoop', verkoop ? -btc : btc, koers, bedrag, kosten,
-      verkoop ? bedrag - kosten : -(bedrag + kosten), t.settled === false ? 'In behandeling' : 'Afgerond', t.orderId || t.id || '']);
-  });
-
-  // 2. Stortingen (euro's of Bitcoin naar Bitvavo)
-  lijst(bitvavoPrivateGet_('/v2/depositHistory?limit=500', apiKey, apiSecret)).forEach(d => {
-    const bedrag = getal(d.amount), kosten = getal(d.fee), datum = new Date(Number(d.timestamp));
-    if (d.symbol === 'EUR') rijen.push([datum, 'Euro gestort (bank → Bitvavo)', '', '', bedrag, kosten, '', status(d.status), d.paymentId || d.txId || '']);
-    else if (d.symbol === 'BTC') rijen.push([datum, 'Bitcoin ontvangen op Bitvavo', bedrag, '', '', '', '', status(d.status), d.txId || '']);
-  });
-
-  // 3. Opnames (euro's naar de bank, Bitcoin naar bijv. de Trezor)
-  lijst(bitvavoPrivateGet_('/v2/withdrawalHistory?limit=500', apiKey, apiSecret)).forEach(w => {
-    const bedrag = getal(w.amount), kosten = getal(w.fee), datum = new Date(Number(w.timestamp));
-    if (w.symbol === 'EUR') rijen.push([datum, 'Euro opgenomen (Bitvavo → bank)', '', '', bedrag, kosten, '', status(w.status), w.txId || '']);
-    else if (w.symbol === 'BTC') rijen.push([datum, 'Bitcoin verzonden (bijv. naar Trezor)', -bedrag, '', '', '', '', status(w.status), w.txId || '']);
-  });
-
-  if (historie && historie.length) {
-    const oudste = Math.min.apply(null, historie.map(x => x[0].getTime()));
-    schrijfTransacties_(ss, historie.concat(rijen.filter(x => x[0].getTime() < oudste - 60000)));
-  } else {
-    schrijfTransacties_(ss, rijen);
-  }
-  if (!historie) return false;
-  meldNieuweVerkopen_(historie, ss);
+function syncTransacties_(ss, beurs) {
+  const tx = beurs.transacties();
+  if (!tx || !Array.isArray(tx.rijen)) return false;
+  const rijen = tx.rijen.map(t => transactieRij_(t, beurs.naam))
+    .filter(r => r && r[0] instanceof Date && !isNaN(r[0].getTime()));
+  schrijfTransacties_(ss, rijen, beurs.naam);
+  if (!tx.compleet) return false;
+  meldNieuweVerkopen_(rijen, ss, beurs.naam);
   return true;
 }
 
-function schrijfTransacties_(ss, rijen) {
+function schrijfTransacties_(ss, rijen, naam) {
   rijen = rijen.filter(x => x[0] instanceof Date && x[0] >= TRANSACTIES_VANAF);
   rijen.sort((x, y) => y[0] - x[0]);
 
@@ -1125,7 +1056,7 @@ function schrijfTransacties_(ss, rijen) {
   sh.setFrozenRows(1);
 
   if (!rijen.length) {
-    schrijfRijen_(sh, [['Nog geen transacties gevonden bij Bitvavo.', '', '', '', '', '', '', '', '']], n);
+    schrijfRijen_(sh, [['Nog geen transacties gevonden bij ' + naam + '.', '', '', '', '', '', '', '', '']], n);
     return;
   }
   schrijfRijen_(sh, rijen, n); // eerst schrijven, dan de rest eronder wissen: nooit even leeg
@@ -1142,20 +1073,15 @@ function schrijfTransacties_(ss, rijen) {
 // "Al naar de bank gehaald" (Overzicht!B7)
 //   = START_GEZETTE_WINST_BANK (Scripteigenschap START_OPGENOMEN_EUR)
 //   + alle euro-opnames naar de bank daarna
-//   + euro's die nog op Bitvavo staan (verkocht, nog niet overgemaakt)
+//   + euro's die nog op de beurs staan (verkocht, nog niet overgemaakt)
 // Werkt voor elke manier van verkopen. Geeft null bij een fout (dan blijft de oude berekening).
 // ===========================================================================
-function berekenOpgenomen_(apiKey, apiSecret, eurSaldo) {
+function berekenOpgenomen_(beurs, eurSaldo) {
   try {
-    const lijst = (x) => (Array.isArray(x) ? x : []);
-    const opnames = lijst(bitvavoPrivateGet_('/v2/withdrawalHistory?symbol=EUR&limit=500', apiKey, apiSecret))
-      .filter(w => Number(w.timestamp) > OPNAMES_TELLEN_VANAF && !/cancel|fail/i.test(String(w.status || '')))
-      .reduce((t, w) => t + (parseFloat(w.amount) || 0), 0);
+    const opnames = Number(beurs.euroOpnames(OPNAMES_TELLEN_VANAF)) || 0;
     let saldo = eurSaldo;
-    if (!(typeof saldo === 'number' && isFinite(saldo))) {
-      const bal = lijst(bitvavoPrivateGet_('/v2/balance?symbol=EUR', apiKey, apiSecret));
-      saldo = bal.length ? (parseFloat(bal[0].available) || 0) + (parseFloat(bal[0].inOrder) || 0) : 0;
-    }
+    if (!(typeof saldo === 'number' && isFinite(saldo))) saldo = beurs.saldo().eur;
+    if (!(typeof saldo === 'number' && isFinite(saldo))) throw new Error('euro-saldo onbekend');
     PropertiesService.getScriptProperties().setProperty('EUR_SALDO_BITVAVO', String(saldo));
     return Math.round((START_GEZETTE_WINST_BANK + opnames + saldo) * 100) / 100;
   } catch (e) {
@@ -1174,50 +1100,6 @@ function zakgeldLijst_(ss, startTxt) {
     .filter(r => r[0] instanceof Date && String(r[1]).indexOf('Euro opgenomen') === 0 && r[0].getTime() >= start
       && ['Geannuleerd', 'Mislukt'].indexOf(String(r[7])) < 0)
     .map(r => ({ datum: Utilities.formatDate(r[0], 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm'), eur: Number(r[4]) || 0 }));
-}
-
-// ===========================================================================
-// Volledige rekeninggeschiedenis van Bitvavo (/v2/account/history).
-// Bevat ook verkopen en aankopen via de eenvoudige koop/verkoop-knop in de app,
-// die niet in de lijst met handelsopdrachten staan. Geeft null als het niet lukt.
-// ===========================================================================
-function leesRekeninghistorie_(apiKey, apiSecret, status) {
-  try {
-    const items = [];
-    for (let pagina = 1; pagina <= 20; pagina++) {
-      const r = bitvavoPrivateGet_('/v2/account/history?maxItems=100&page=' + pagina, apiKey, apiSecret);
-      if (!r || !Array.isArray(r.items)) return null;
-      items.push.apply(items, r.items);
-      if (!r.totalPages || pagina >= r.totalPages) break;
-    }
-    const getal = (x) => { const n = parseFloat(x); return isFinite(n) ? n : 0; };
-    const rijen = [];
-    items.forEach(t => {
-      const datum = new Date(t.executedAt);
-      if (isNaN(datum)) return;
-      const kosten = t.feesCurrency === 'EUR' ? getal(t.feesAmount) : 0;
-      if (t.type === 'sell' && t.sentCurrency === 'BTC') {
-        const btc = getal(t.sentAmount), bruto = getal(t.receivedAmount);
-        rijen.push([datum, 'Verkoop', -btc, getal(t.priceAmount), bruto, kosten, bruto - kosten, 'Afgerond', t.transactionId || '']);
-      } else if (t.type === 'buy' && t.receivedCurrency === 'BTC') {
-        const btc = getal(t.receivedAmount), bedrag = getal(t.sentAmount);
-        rijen.push([datum, 'Aankoop', btc, getal(t.priceAmount), bedrag, kosten, -(bedrag + kosten), 'Afgerond', t.transactionId || '']);
-      } else if (t.type === 'deposit' && t.receivedCurrency === 'EUR') {
-        rijen.push([datum, 'Euro gestort (bank → Bitvavo)', '', '', getal(t.receivedAmount), kosten, '', 'Afgerond', t.transactionId || '']);
-      } else if (t.type === 'deposit' && t.receivedCurrency === 'BTC') {
-        rijen.push([datum, 'Bitcoin ontvangen op Bitvavo', getal(t.receivedAmount), '', '', '', '', 'Afgerond', t.transactionId || '']);
-      } else if (t.type === 'withdrawal' && t.sentCurrency === 'EUR') {
-        rijen.push([datum, 'Euro opgenomen (Bitvavo → bank)', '', '', getal(t.sentAmount), kosten, '', 'Afgerond', t.transactionId || '']);
-      } else if (t.type === 'withdrawal' && t.sentCurrency === 'BTC') {
-        rijen.push([datum, 'Bitcoin verzonden (bijv. naar Trezor)', -getal(t.sentAmount), '', '', '', '', 'Afgerond', t.transactionId || '']);
-      }
-      // overige soorten (zoals staking-beloningen in andere munten) worden overgeslagen
-    });
-    return rijen;
-  } catch (e) {
-    Logger.log('Rekeninggeschiedenis lezen mislukt: ' + e);
-    return null;
-  }
 }
 
 // Alle aankopen voor de stippen in de koersgrafiek (uit tabblad Transacties).
@@ -1261,7 +1143,7 @@ function verkopenLijst_(ss) {
 // (eenvoudige verkoopknop in de app én klaargezette opdrachten).
 // Bij de allereerste keer worden bestaande verkopen alleen genoteerd, niet gemaild.
 // ===========================================================================
-function meldNieuweVerkopen_(rijen, ss) {
+function meldNieuweVerkopen_(rijen, ss, naam) {
   const props = PropertiesService.getScriptProperties();
   const verkopen = rijen.filter(r => r[1] === 'Verkoop' && r[8]);
   const opgeslagen = props.getProperty('GEMELDE_VERKOOP_TX');
@@ -1282,20 +1164,20 @@ function meldNieuweVerkopen_(rijen, ss) {
   const btc = (n) => Math.abs(Number(n)).toFixed(8).replace('.', ',');
   const ov = ss.getSheetByName('Overzicht') || ss.getSheets()[0];
   SpreadsheetApp.flush();
-  let tekst = (nieuw.length === 1 ? 'Er is Bitcoin verkocht' : 'Er is ' + nieuw.length + ' keer Bitcoin verkocht') + ' op Bitvavo:\n\n';
+  let tekst = (nieuw.length === 1 ? 'Er is Bitcoin verkocht' : 'Er is ' + nieuw.length + ' keer Bitcoin verkocht') + ' op ' + naam + ':\n\n';
   nieuw.sort((a, b) => a[0] - b[0]).forEach(r => {
     tekst += '- ' + Utilities.formatDate(r[0], 'Europe/Amsterdam', 'dd-MM-yyyy') + ' om ' + Utilities.formatDate(r[0], 'Europe/Amsterdam', 'HH:mm:ss') + '\n' +
       '  ' + btc(r[2]) + ' BTC verkocht à ' + cent(r[3]) + ' per Bitcoin\n' +
       '  Opbrengst ' + cent(r[4]) + (r[5] ? ' − kosten ' + cent(r[5]) : '') + ' = ' + cent(r[6]) + '\n\n';
   });
-  tekst += 'Het geld staat nu op uw Bitvavo-rekening. Maak het over naar uw bank, dan telt het in het dashboard mee als zakgeld.\n\n' +
+  tekst += 'Het geld staat nu op uw rekening bij ' + naam + '. Maak het over naar uw bank, dan telt het in het dashboard mee als zakgeld.\n\n' +
     'Totale winst in het dashboard: ' + ov.getRange('B9').getDisplayValue() + ' (' + ov.getRange('B10').getDisplayValue() + ')';
   stuurMailStil_(nieuw.length === 1 ? 'Bitcoin verkocht: ' + cent(nieuw[0][6]) + ' ontvangen' : 'Bitcoin verkocht (' + nieuw.length + ' keer)', tekst, 'verkoop');
 }
 
 // ===========================================================================
 // Koersalarm: e-mail als de prijs boven of onder een gekozen bedrag komt.
-// In te stellen via menu Bitvavo in de sheet. Gaat één keer af en staat daarna uit.
+// In te stellen via menu BitCheck in de sheet. Gaat één keer af en staat daarna uit.
 // ===========================================================================
 function koersAlarm_() {
   try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('KOERS_ALARM') || '{}') || {}; }
@@ -1309,13 +1191,13 @@ function controleerKoersAlarm_(props, koers) {
   if (a.boven && koers >= a.boven) {
     stuurMailStil_('Koersalarm: Bitcoin is boven ' + eurTekst_(a.boven),
       '1 Bitcoin kost nu ' + eurTekst_(koers) + '. Dat is boven uw grens van ' + eurTekst_(a.boven) + '.\n\n' +
-      'Dit alarm staat nu uit. Een nieuw alarm instellen kan in de sheet: menu Bitvavo → Koersalarm instellen…', 'koersalarm');
+      'Dit alarm staat nu uit. Een nieuw alarm instellen kan in de sheet: menu BitCheck → Koersalarm instellen…', 'koersalarm');
     delete a.boven; veranderd = true;
   }
   if (a.onder && koers <= a.onder) {
     stuurMailStil_('Koersalarm: Bitcoin is onder ' + eurTekst_(a.onder),
       '1 Bitcoin kost nu ' + eurTekst_(koers) + '. Dat is onder uw grens van ' + eurTekst_(a.onder) + '.\n\n' +
-      'Dit alarm staat nu uit. Een nieuw alarm instellen kan in de sheet: menu Bitvavo → Koersalarm instellen…', 'koersalarm');
+      'Dit alarm staat nu uit. Een nieuw alarm instellen kan in de sheet: menu BitCheck → Koersalarm instellen…', 'koersalarm');
     delete a.onder; veranderd = true;
   }
   if (veranderd) props.setProperty('KOERS_ALARM', JSON.stringify(a));
@@ -1391,7 +1273,7 @@ function controleerBeweging_(props, koers, nu) {
   props.setProperty('BEWEGING_LAATST', JSON.stringify({ richting: b.richting, tijd: nu.getTime() }));
 }
 
-// Totaal betaalde kosten aan Bitvavo (uit tabblad Transacties)
+// Totaal betaalde kosten aan de beurs (uit tabblad Transacties)
 function kostenTotaal_(ss) {
   const sh = ss.getSheetByName('Transacties');
   if (!sh || sh.getLastRow() < 2) return { totaal: 0, aantal: 0 };
@@ -1426,7 +1308,7 @@ function stuurWeekmail_(props, ss, sheet, nu) {
 
 // ===========================================================================
 // Reservekopie: de hele sheet als Excel-bestand (alleen gegevens, geen script en geen sleutels).
-// Gaat elke zondag mee met het weekoverzicht; ook via menu Bitvavo → Nu een reservekopie mailen.
+// Gaat elke zondag mee met het weekoverzicht; ook via menu BitCheck → Nu een reservekopie mailen.
 // ===========================================================================
 function reservekopieBlob_(ss, nu) {
   try {
@@ -1466,7 +1348,7 @@ function stuurTrezorHerinnering_(props, nu) {
     'Dat getal wordt niet vanzelf bijgewerkt.',
     '',
     'Kijk in Trezor Suite hoeveel Bitcoin er op de Trezor staat.',
-    'Klopt het niet (bijvoorbeeld na een overboeking van of naar Bitvavo)? Pas dan de Scripteigenschap TREZOR_BTC aan.',
+    'Klopt het niet (bijvoorbeeld na een overboeking van of naar ' + beursNaam_() + ')? Pas dan de Scripteigenschap TREZOR_BTC aan.',
     '',
     'Deel nooit de herstelzin (de woorden van de Trezor) met iemand, ook niet met hulp of familie via mail of telefoon.',
   ].join('\n'));
@@ -1549,7 +1431,7 @@ function homeAssistantData_(rol) {
   };
 }
 
-/** Menu Bitvavo → Sleutel voor Home Assistant: toont eenmalig de regel voor secrets.yaml. */
+/** Menu BitCheck → Sleutel voor Home Assistant: toont eenmalig de regel voor secrets.yaml. */
 function sleutelVoorHomeAssistant() {
   const ui = SpreadsheetApp.getUi();
   const ok = ui.alert('Sleutel voor Home Assistant maken?',
@@ -1674,9 +1556,9 @@ function maakBox3Tekst_(ss, nu) {
     '',
     'Peildatum: 1 januari ' + Utilities.formatDate(nu, tz, 'yyyy'),
     'Prijs van 1 Bitcoin: ' + eurTekst_(r[1]),
-    'Aantal Bitcoin: ' + btc(r[4]) + ' (Trezor ' + btc(r[2]) + ', Bitvavo ' + btc(r[3]) + ')',
+    'Aantal Bitcoin: ' + btc(r[4]) + ' (Trezor ' + btc(r[2]) + ', ' + beursNaam_() + ' ' + btc(r[3]) + ')',
     'Waarde van de Bitcoin: ' + eurTekst_(r[5]),
-    eurSaldo > 0 ? "Daarnaast staan er " + eurTekst_(eurSaldo) + " aan euro's op Bitvavo." : '',
+    eurSaldo > 0 ? "Daarnaast staan er " + eurTekst_(eurSaldo) + " aan euro's op " + beursNaam_() + "." : '',
     '',
     'Deze waarde is nodig voor de belastingaangifte over ' + (jaarAangifte + 1) + ' (die u in ' + (jaarAangifte + 2) + ' invult).',
     'U vindt de bedragen ook in de sheet, tabblad "Jaaroverzicht / Box 3".',
@@ -1694,7 +1576,7 @@ function maakBox3Tekst_(ss, nu) {
 const DASH_TAB = 'Dashboard';
 const DASH_KLEUR = { kop: '#7c4a1e', kopTekst: '#ffffff', vak: '#fbf3ea', plus: '#15803d', min: '#be123c', grijs: '#6b7280', lijn: '#e5e7eb', plusVlak: '#f0fdf4', minVlak: '#fff1f2' };
 
-/** Menu Bitvavo → Tabblad Dashboard bijwerken */
+/** Menu BitCheck → Tabblad Dashboard bijwerken */
 function werkDashboardBij() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const res = UrlFetchApp.fetch('https://api.bitvavo.com/v2/ticker/price?market=BTC-EUR', { muteHttpExceptions: true });
@@ -1702,7 +1584,7 @@ function werkDashboardBij() {
   schrijfDashboardTab_(ss, koers, true);
 }
 
-/** Menu Bitvavo → Koersalarm instellen… (staat niet meer op de website) */
+/** Menu BitCheck → Koersalarm instellen… (staat niet meer op de website) */
 function koersAlarmInstellen() {
   const ui = SpreadsheetApp.getUi();
   const a = koersAlarm_();
@@ -1778,7 +1660,7 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
 
   add('titel', 'BitCheck');
   add('sub', 'Bijgewerkt ' + Utilities.formatDate(new Date(), 'Europe/Amsterdam', 'd-M-yyyy HH:mm') + ' · wordt elke 5 à 10 minuten vanzelf ververst · zelfde cijfers als de website');
-  if (o.syncFout) add('tip', '⚠️ Het ophalen bij Bitvavo lukte de laatste keer niet: ' + o.syncFout);
+  if (o.syncFout) add('tip', '⚠️ Het ophalen bij ' + beursNaam_() + ' lukte de laatste keer niet: ' + o.syncFout);
   add('leeg');
 
   add('kop', 'Hoe staat het ervoor?');
@@ -1793,10 +1675,10 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
   if (o.trezorBtc != null && o.aantalBtc != null) {
     const bv = Math.max(0, o.aantalBtc - o.trezorBtc);
     add('rij', 'Bitcoin op de Trezor (veilig)', centTekst_(o.trezorBtc * koers), btcTekst_(o.trezorBtc));
-    add('rij', 'Bitcoin op Bitvavo', centTekst_(bv * koers), btcTekst_(bv));
+    add('rij', 'Bitcoin op ' + beursNaam_(), centTekst_(bv * koers), btcTekst_(bv));
   }
-  add('rij', 'Al opgenomen (bank + euro\'s op Bitvavo)', centTekst_(o.opgenomenBank || 0));
-  if (o.kosten && o.kosten.totaal) add('rij', 'Betaalde kosten aan Bitvavo', centTekst_(o.kosten.totaal), o.kosten.aantal + ' keer');
+  add('rij', 'Al opgenomen (bank + euro\'s op ' + beursNaam_() + ')', centTekst_(o.opgenomenBank || 0));
+  if (o.kosten && o.kosten.totaal) add('rij', 'Betaalde kosten aan ' + beursNaam_(), centTekst_(o.kosten.totaal), o.kosten.aantal + ' keer');
   add('leeg');
 
   add('kop', 'De prijs van Bitcoin');
@@ -1824,7 +1706,7 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
     if (st.fase === 'verkoop') {
       const bedrag = st.over >= st.bedrag ? st.bedrag : Math.max(0, Math.floor(st.over / 10) * 10);
       add('zin+', '💶 Nu verkopen: haal ' + eurTekst_(bedrag) + ' uit');
-      add('tip', 'De prijs is van de hoogste stand (' + eurTekst_(st.piek) + ') aan het zakken. Verkoop in de Bitvavo-app voor ' + eurTekst_(bedrag) + ' aan Bitcoin en maak de euro\'s over naar de bank.');
+      add('tip', 'De prijs is van de hoogste stand (' + eurTekst_(st.piek) + ') aan het zakken. Verkoop bij ' + beursNaam_() + ' voor ' + eurTekst_(bedrag) + ' aan Bitcoin en maak de euro\'s over naar de bank.');
     } else if (st.fase === 'klaar') {
       add('zin+', '✅ U kunt ' + eurTekst_(st.bedrag) + ' uithalen');
       add('rij', 'Hoogste prijs', eurTekst_(st.piek));
@@ -1843,7 +1725,7 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
   const ditJaar = zak.filter(function (z) { return String(z.d).split(' ')[0].split('-')[2] === jaar; }).reduce(function (t, z) { return t + z.eur; }, 0);
   add('rij', 'Dit jaar naar de bank (' + jaar + ')', centTekst_(ditJaar));
   add('rij', 'Totaal naar de bank', centTekst_(zak.reduce(function (t, z) { return t + z.eur; }, 0)), 'sinds de start');
-  if (o.eurSaldoBitvavo > 0.005) add('tip', '💡 Er staat nog ' + centTekst_(o.eurSaldoBitvavo) + ' op de Bitvavo-rekening (verkocht, nog niet naar de bank).');
+  if (o.eurSaldoBitvavo > 0.005) add('tip', '💡 Er staat nog ' + centTekst_(o.eurSaldoBitvavo) + ' op de rekening bij ' + beursNaam_() + ' (verkocht, nog niet naar de bank).');
   zak.slice().reverse().slice(0, 5).forEach(function (z) { add('rij', '   ' + String(z.d).split(' ')[0], '+' + centTekst_(z.eur)); });
   if (o.jaardoel > 0) {
     add(ditJaar >= o.jaardoel ? 'rij+' : 'rij', 'Jaardoel ' + jaar, centTekst_(o.jaardoel),
@@ -1867,11 +1749,11 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
   const a = o.koersAlarm || {};
   add('rij', 'Mail als de prijs boven', a.boven ? eurTekst_(a.boven) : 'uit', a.boven ? 'nog ' + pctTekst_(Math.abs(a.boven / koers - 1)) + ' ' + (a.boven >= koers ? 'omhoog' : 'omlaag') : '');
   add('rij', 'Mail als de prijs onder', a.onder ? eurTekst_(a.onder) : 'uit', a.onder ? 'nog ' + pctTekst_(Math.abs(a.onder / koers - 1)) + ' ' + (a.onder >= koers ? 'omhoog' : 'omlaag') : '');
-  add('tip', 'Instellen: menu Bitvavo → Koersalarm instellen…. Het alarm gaat één keer af.');
+  add('tip', 'Instellen: menu BitCheck → Koersalarm instellen…. Het alarm gaat één keer af.');
   add('leeg');
 
   add('kop', '🛡️ Veilig blijven');
-  add('tip', 'Bitvavo, de bank of "de politie" belt, mailt of appt nooit om uw wachtwoord, codes of de woorden van de Trezor (de herstelzin) te vragen. Ook nooit om Bitcoin "veilig" over te zetten.');
+  add('tip', 'Uw beurs, de bank of "de politie" belt, mailt of appt nooit om uw wachtwoord, codes of de woorden van de Trezor (de herstelzin) te vragen. Ook nooit om Bitcoin "veilig" over te zetten.');
   add('tip', 'Krijgt u zo’n vraag: ophangen of niet reageren, en eerst iemand bellen die u vertrouwt.');
   add('leeg');
   add('kop', 'Verbonden apparaten');
@@ -1879,7 +1761,7 @@ function schrijfDashboardTab_(ss, liveKoers, forceerGrafiek) {
   if (!app.length) add('rij', 'Nog geen apparaat gezien', '', 'telt vanaf het moment dat een apparaat het dashboard opent');
   app.forEach(x => add('rij', (x.naam || 'Onbekend apparaat') + (x.hoofd ? ' (hoofdapparaat)' : ''),
     x.wacht ? 'wacht op koppelen' : 'laatst open', x.wacht ? '' : Utilities.formatDate(new Date(x.laatst), 'Europe/Amsterdam', 'dd-MM-yyyy HH:mm')));
-  add('tip', 'Een apparaat afsluiten: op het hoofdapparaat bij ⚙️ → Afsluiten. Alles in één keer afsluiten: menu Bitvavo → Nieuwe toegangscode (daarna alle apparaten opnieuw koppelen).');
+  add('tip', 'Een apparaat afsluiten: op het hoofdapparaat bij ⚙️ → Afsluiten. Alles in één keer afsluiten: menu BitCheck → Nieuwe toegangscode (daarna alle apparaten opnieuw koppelen).');
   add('leeg');
   add('kop', 'E-mails die vanzelf komen');
   const overdag = STIL_TOT + ':00–' + STIL_VAN + ':00', nacht = '’s nachts bewaard tot ' + STIL_TOT + ':00';

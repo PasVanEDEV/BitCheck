@@ -1,6 +1,6 @@
 /**
  * Eerste installatie: zet een lege Google Sheet klaar voor BitCheck.
- * Menu Bitvavo → "Sheet klaarmaken (eerste keer)". Bestaande tabbladen worden niet overschreven.
+ * Menu BitCheck → "Sheet klaarmaken (eerste keer)". Bestaande tabbladen worden niet overschreven.
  * Daarna: inleg (Overzicht!B3) en startdatum (B2) invullen en de Scripteigenschappen zetten (README).
  */
 const TABBLADEN_ = {
@@ -8,7 +8,7 @@ const TABBLADEN_ = {
   'Openstaande Orders': ['Type', 'Limietprijs', 'Aantal BTC', 'Waarde EUR', 'Afstand %', 'Status'],
   'Afgehandelde Orders': ['Datum', 'Type', 'Koers', 'BTC', 'Bruto', 'Fee', 'Netto', 'Order ID'],
   'Transacties': ['Datum & tijd', 'Soort', 'Bitcoin (+ erbij / − eraf)', 'Koers (EUR)', 'Bedrag (EUR)', 'Kosten (EUR)', 'Netto (+ ontvangen / − betaald)', 'Status', 'Referentie'],
-  'Jaaroverzicht / Box 3': ['Peildatum', 'BTC-koers', 'Trezor', 'Bitvavo', 'Totaal', 'Waarde BTC', 'Opgenomen', 'Totale waarde', 'Toelichting'],
+  'Jaaroverzicht / Box 3': ['Peildatum', 'BTC-koers', 'Trezor', 'Beurs', 'Totaal', 'Waarde BTC', 'Opgenomen', 'Totale waarde', 'Toelichting'],
   'Release notes': ['Versie', 'Datum', 'Onderdeel', 'Beschrijving'],
 };
 
@@ -56,8 +56,9 @@ function maakSheetKlaar() {
 
   const msg = (gemaakt.length ? 'Aangemaakt: ' + gemaakt.join(', ') + '.' : 'Alle tabbladen bestonden al; er is niets veranderd.') +
     '\n\nVolgende stappen (zie README):\n1. Vul in Overzicht B2 (startdatum) en B3 (inleg in euro) in.\n' +
-    '2. Zet de Scripteigenschappen (Projectinstellingen → Scripteigenschappen), minimaal BITVAVO_API_KEY en BITVAVO_API_SECRET (sleutel met alleen "Bekijken").\n' +
-    '3. Kies menu Bitvavo → Nu verversen, en maak een trigger "syncBitvavo" die elke minuut draait.';
+    '2. Zet de Scripteigenschappen (Projectinstellingen → Scripteigenschappen): AANBIEDER (bitvavo, handmatig of uw eigen) ' +
+    'en de sleutels van uw beurs, bijv. BITVAVO_API_KEY en BITVAVO_API_SECRET (sleutel met alleen leesrechten).\n' +
+    '3. Kies menu BitCheck → Aanbieder testen. Klopt alles, kies dan Nu verversen en maak een trigger "syncBitvavo" die elke minuut draait.';
   Logger.log(msg);
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* niet vanuit de sheet gestart */ }
 }
