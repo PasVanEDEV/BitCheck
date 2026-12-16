@@ -303,6 +303,8 @@ Night Ladder settings are in chapter 8. The pocket-money amount and the price al
 push to `main`. They do nothing until you set, in your own fork: secret `CLASPRC_JSON` (contents of
 `~/.clasprc.json` after `clasp login`), secret `APPS_SCRIPT_DEPLOYMENT_ID` and repository variable `APPS_SCRIPT_ID`.
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## 10. Troubleshooting
 
 | You see | What to do |

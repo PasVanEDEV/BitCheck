@@ -12,6 +12,13 @@ const TABBLADEN_ = {
   'Release notes': ['Version', 'Date', 'Part', 'Description'],
 };
 
+/** First rows of the Release notes tab (newest first); the same as CHANGELOG.md. */
+const RELEASE_NOTES_ = [
+  ['v1.1', '16-12-2026', 'Language', 'Everything is now in English: website, e-mails, sheet menu and tabs, and settings.'],
+  ['v1.1', '16-12-2026', 'Settings', 'Script Properties have English names, e.g. EXCHANGE, MANUAL_BTC and HARDWARE_WALLET_BTC (see README).'],
+  ['v1.0', '16-12-2026', 'First release', 'Dashboard, e-mails, any exchange through an adapter, device linking with a code and the optional Night Ladder.'],
+];
+
 function maakSheetKlaar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const gemaakt = [];
@@ -37,7 +44,7 @@ function maakSheetKlaar() {
       ['', ''],
       ['Signal', ''],
       ['Last updated', ''],
-      ['Version', 'v1.0'],
+      ['Version', 'v1.1'],
     ];
     ov.getRange(1, 1, rijen.length, 2).setValues(rijen);
     ov.getRange('B10').setNumberFormat('0.00%');
@@ -50,6 +57,10 @@ function maakSheetKlaar() {
     const kop = TABBLADEN_[naam];
     sh.getRange(1, 1, 1, kop.length).setValues([kop]).setFontWeight('bold');
     sh.setFrozenRows(1);
+    if (naam === 'Release notes') {
+      sh.getRange('B:B').setNumberFormat('@'); // date as text, otherwise the sheet turns it into a number
+      sh.getRange(2, 1, RELEASE_NOTES_.length, 4).setValues(RELEASE_NOTES_);
+    }
     gemaakt.push(naam);
   });
   if (typeof maakDashboardToken === 'function') maakDashboardToken();
