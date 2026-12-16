@@ -4,7 +4,7 @@ labels: [exchange]
 body:
   - type: markdown
     attributes:
-      value: Read [Adding an exchange](https://github.com/PasVanEDEV/bitcheck/blob/main/docs/adding-an-exchange.md) first.
+      value: Read [Adding an exchange](https://github.com/PasVanEDEV/BitCheck/blob/main/docs/adding-an-exchange.md) first.
   - type: input
     id: beurs
     attributes:

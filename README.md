@@ -1,4 +1,4 @@
-# BitCheck
+<h1><img src="icon.svg" alt="Bitcoin logo" width="44" height="44" align="top">&nbsp;BitCheck</h1>
 
 **A calm, simple Bitcoin portfolio dashboard in plain language.**
 
@@ -109,8 +109,8 @@ Follow the steps in order. After the important steps, ✅ tells you what you sho
 ### Step 1: Get the code
 
 ```bash
-git clone https://github.com/PasVanEDEV/bitcheck.git
-cd bitcheck
+git clone https://github.com/PasVanEDEV/BitCheck.git
+cd BitCheck
 ```
 
 No git? On GitHub click **Code → Download ZIP** and unzip it.
@@ -197,7 +197,7 @@ More settings (hardware wallet and so on): [chapter 7](#7-all-settings-script-pr
 
 ### Step 8: Put the website online (Cloudflare Pages)
 
-In a terminal, in the `bitcheck` folder:
+In a terminal, in the `BitCheck` folder:
 
 ```bash
 npm install --ignore-scripts                 # build tools (once)
