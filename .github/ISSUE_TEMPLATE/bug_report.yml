@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ **Never paste API keys, your access token, your web-app URL, e-mail addresses or personal amounts.**
+        Replace them with `xxx`. Questions about whether to buy or sell cannot be answered here.
+  - type: textarea
+    id: wat
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what did you see instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: aanbieder
+    attributes:
+      label: Exchange adapter (AANBIEDER)
+      options: [bitvavo, handmatig, other / own adapter]
+    validations:
+      required: true
+  - type: dropdown
+    id: waar
+    attributes:
+      label: Where does it happen?
+      options: [Website, E-mail, Google Sheet / Apps Script, Night Ladder, Installation, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log (without secrets)
+      render: text
+  - type: input
+    id: apparaat
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone 15, Safari home-screen app

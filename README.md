@@ -1,314 +1,349 @@
 # BitCheck
 
-**Een rustig, overzichtelijk Bitcoin-dashboard in gewone taal.**
-BitCheck laat in één oogopslag zien hoeveel uw Bitcoin waard is, hoeveel u erin hebt gestoken en of u
-"in de plus" staat. Gemaakt voor iemand die geen beurs-jargon wil, met grote tekst en een eenvoudig scherm.
+**A calm, simple Bitcoin portfolio dashboard in plain language.**
 
-*English: BitCheck is a Dutch-language Bitcoin portfolio dashboard (Google Sheets + Apps Script backend,
-static website on Cloudflare Pages). Works with Bitvavo out of the box, with any exchange in manual mode,
-and with your own exchange through a small adapter file ([guide](docs/aanbieder-toevoegen.md)).
-MIT licensed. Not financial advice.*
+BitCheck shows at a glance what your Bitcoin is worth, how much you put in, and whether you are "in the plus".
+It was built for a non-technical, older user: large text, no trading jargon, one clear screen.
+Everything runs in **your own** Google and Cloudflare accounts. There is no central server and no tracking.
 
-> ⚠️ **Geen financieel advies.** BitCheck toont cijfers en stuurt meldingen; het zegt nooit wat u moet doen.
-> Het optionele onderdeel **Nachtladder** kan zelf verkooporders plaatsen: gebruik dat alleen als u precies
-> begrijpt wat het doet. U bent zelf verantwoordelijk. De software komt zonder garantie (zie [LICENSE](LICENSE)).
+> ⚠️ **Use at your own risk. Not financial advice.** BitCheck shows numbers and sends notifications; it never
+> tells you what to do. The optional **Night Ladder** can place real sell orders on your exchange. You are solely
+> responsible for how you use this software. Read the [Disclaimer](DISCLAIMER.md) before installing.
 
----
-
-## Inhoud
-
-1. [Wat kan BitCheck?](#1-wat-kan-bitcheck)
-2. [Hoe werkt het?](#2-hoe-werkt-het) (en [welke beurs?](#welke-beurs))
-3. [Wat heeft u nodig?](#3-wat-heeft-u-nodig)
-4. [Installeren, stap voor stap](#4-installeren-stap-voor-stap)
-5. [Telefoon en tablet koppelen](#5-telefoon-en-tablet-koppelen)
-6. [Alle instellingen](#6-alle-instellingen)
-7. [Nachtladder (optioneel)](#7-nachtladder-optioneel-eigen-risico)
-8. [Problemen oplossen](#8-problemen-oplossen)
-9. [Veiligheid](#9-veiligheid)
-10. [Meedoen en licentie](#10-meedoen-en-licentie)
+> 🇳🇱 **Language note:** the dashboard itself, the e-mails and the spreadsheet menu are in **Dutch**.
+> The documentation and the developer guides are in English. Translations are welcome (see [Contributing](#13-contributing)).
 
 ---
 
-## 1. Wat kan BitCheck?
+## Contents
 
-| Op de website | Per e-mail |
+1. [Features](#1-features)
+2. [How it works](#2-how-it-works)
+3. [Which exchange?](#3-which-exchange)
+4. [Requirements](#4-requirements)
+5. [Installation guide](#5-installation-guide)
+6. [Linking phones and tablets](#6-linking-phones-and-tablets)
+7. [All settings (Script Properties)](#7-all-settings-script-properties)
+8. [Night Ladder (optional, at your own risk)](#8-night-ladder-optional-at-your-own-risk)
+9. [Updating](#9-updating)
+10. [Troubleshooting](#10-troubleshooting)
+11. [Security and privacy](#11-security-and-privacy)
+12. [Limitations](#12-limitations)
+13. [Contributing](#13-contributing)
+14. [License, disclaimer and trademarks](#14-license-disclaimer-and-trademarks)
+
+---
+
+## 1. Features
+
+| On the website | By e-mail |
 |---|---|
-| De prijs van Bitcoin, live | Een seintje als er genoeg winst is om "zakgeld" op te nemen |
-| Wat uw Bitcoin nu waard is en wat u erin stak | Een tweede seintje als de prijs daarna flink zakt |
-| Winst of verlies in euro's | Melding bij elke verkoop |
-| Hoeveel zakgeld u dit jaar al opnam | Melding bij een grote koersbeweging (5% in een uur) |
-| Grafieken per week, maand, jaar of alles | Weekoverzicht op zondag, met een reservekopie |
-| **Kijkstand**: alleen de prijs, heel groot (fijn voor een tablet op tafel) | Melding als het ophalen langer dan een half uur mislukt |
-| Donkere modus en grotere tekst (knop **Aa**) | 's Nachts (22:00–8:00) wachten niet-dringende mails tot de ochtend |
+| Live Bitcoin price | A heads-up when there is enough profit to take out some "pocket money" |
+| What your Bitcoin is worth and what you invested | A second alert when the price then drops |
+| Profit or loss in euros | A notice for every sale |
+| Pocket money taken out this year | A notice on a big price move (5% within an hour) |
+| Charts per week, month, year or all time | A weekly summary on Sunday, with a spreadsheet backup |
+| **Big view**: only the price, very large (for a tablet on the table) | A notice if fetching data fails for more than 30 minutes |
+| Dark mode and larger text (button **Aa**) | Quiet hours (22:00–08:00): non-urgent mail waits until morning |
 
-Extra (optioneel): een koppeling met **Home Assistant** en de **Nachtladder** (zie hoofdstuk 7).
+Optional extras: a [Home Assistant](home-assistant/bitcheck-rest.yaml) integration and the **Night Ladder** (chapter 8).
 
-## 2. Hoe werkt het?
+## 2. How it works
 
 ```
-  Bitvavo  ──►  Google Sheet + Apps Script  ──►  BitCheck-website
- (uw saldo)     (haalt elke minuut op,          (op uw telefoon, tablet
-                 rekent, stuurt mails)            of computer)
+   Exchange  ──►  Google Sheet + Apps Script  ──►  BitCheck website
+ (your balance)   (fetches every minute,           (phone, tablet
+                   calculates, sends e-mail)         or computer)
 ```
 
-- **Google Sheet met Apps Script** is het "brein". Het haalt elke minuut uw saldo en de koers op bij Bitvavo,
-  houdt alles bij in tabbladen, stuurt de mails en geeft de cijfers door aan de website.
-- **De website** is alleen een venster: hij toont wat de sheet doorgeeft. Er staan geen gegevens op een server
-  van iemand anders. Alles draait in **uw eigen** Google-account en **uw eigen** (gratis) Cloudflare-account.
+- **Google Sheet with Apps Script** is the "brain". Every minute it fetches your balance from your exchange and the
+  price from public market data, keeps everything in sheet tabs, sends the e-mails and serves the numbers to the website.
+- **The website** is only a window: a static page on Cloudflare Pages that shows what your sheet serves.
+  It stores nothing on anyone else's server.
 
-| Map / bestand | Wat het is |
+| Path | What it is |
 |---|---|
-| `apps-script/Code.gs` | Het brein: ophalen, rekenen, mails, de verbinding met de website |
-| `apps-script/aanbieders.gs` | De tussenlaag naar de beurs (het "contract") |
-| `apps-script/aanbieder-bitvavo.gs`, `aanbieder-handmatig.gs` | De meegeleverde beurzen |
-| `apps-script/sjabloon/` | Sjabloon voor uw eigen beurs |
-| `apps-script/nachtladder.gs`, `installatie.gs` | Nachtladder (optioneel) en de eerste installatie |
-| `index.html`, `app.js`, `tw.css`, `sw.js` | De website |
-| `functions/api/koppel.js` | Kleine helper voor de koppelcode (Cloudflare) |
-| `home-assistant/` | Voorbeeld voor Home Assistant |
-| `tests/` | Automatische controles (`node --test tests/*.test.mjs`) |
+| `apps-script/Code.gs` | The brain: fetching, calculating, e-mails, the web API for the website |
+| `apps-script/aanbieders.gs` | The exchange layer (the "contract" every exchange adapter follows) |
+| `apps-script/aanbieder-bitvavo.gs`, `aanbieder-handmatig.gs` | Built-in adapters: Bitvavo and Manual |
+| `apps-script/sjabloon/` | Template for your own exchange adapter |
+| `apps-script/nachtladder.gs` | Night Ladder (optional, Bitvavo only) |
+| `apps-script/installatie.gs` | First-time setup: creates the sheet tabs |
+| `index.html`, `app.js`, `tw.css`, `sw.js` | The website (vanilla JavaScript, Chart.js, prebuilt Tailwind CSS) |
+| `functions/api/koppel.js` | Cloudflare Function for the 6-digit device link code |
+| `home-assistant/` | Home Assistant example |
+| `tests/` | Automated tests (`node --test tests/*.test.mjs`) |
 
-### Welke beurs?
+## 3. Which exchange?
 
-Alles over uw rekening loopt via een **aanbieder**: een klein bestand dat met uw beurs praat. U kiest er één met
-de Scripteigenschap `AANBIEDER`:
+Everything about **your account** goes through an *adapter*: one small file that talks to your exchange.
+Choose one with the Script Property `AANBIEDER` ("provider"):
 
-| `AANBIEDER` | Voor wie | Wat u krijgt |
+| `AANBIEDER` | For whom | What you get |
 |---|---|---|
-| `bitvavo` (standaard) | Bitvavo-gebruikers | Alles automatisch: saldo, orders, transacties, opnames, verkoopmails, Nachtladder |
-| `handmatig` | **Elke** beurs of wallet, ook zonder API | U vult zelf het aantal BTC in; dashboard, grafieken, seintjes en mails werken gewoon |
-| uw eigen, bijv. `kraken` | Ontwikkelaars | Schrijf één bestand volgens het sjabloon: **[Een eigen beurs aansluiten](docs/aanbieder-toevoegen.md)** |
+| `bitvavo` (default) | Bitvavo users | Fully automatic: balance, orders, transactions, withdrawals, sale e-mails, Night Ladder |
+| `handmatig` (manual) | **Any** exchange or wallet, even without an API | You enter your BTC amount yourself; dashboard, charts, alerts and e-mails all work |
+| your own, e.g. `kraken` | Developers | Write one file from the template: **[Adding an exchange](docs/adding-an-exchange.md)** |
 
-De koers en de grafieken komen altijd van de openbare marktdata van Bitvavo; daarvoor is geen account nodig.
+The **price and charts** always come from Bitvavo's public market data (BTC-EUR). No account or key is needed for that.
 
-## 3. Wat heeft u nodig?
+## 4. Requirements
 
-- Een account bij **Bitvavo**, of bij een andere beurs (zie [welke beurs?](#welke-beurs)).
-- Een **Google**-account (voor Google Sheets).
-- Een gratis **Cloudflare**-account (voor de website).
-- Een computer met **[Node.js](https://nodejs.org)** (versie 20 of nieuwer) om de website één keer online te zetten.
-- Ongeveer **een uur** tijd voor de eerste installatie.
+- An account at an exchange, or Bitcoin in a wallet (see [Which exchange?](#3-which-exchange)).
+- A **Google** account (for Google Sheets and Apps Script). Free.
+- A **Cloudflare** account (for the website). The free plan is enough.
+- A computer with **[Node.js](https://nodejs.org) 20 or newer** and **git**, to put the website online once.
+- About **one hour** for the first installation.
 
-## 4. Installeren, stap voor stap
+## 5. Installation guide
 
-### Stap 1: Download de code
+Follow the steps in order. After the important steps, ✅ tells you what you should see.
 
-Klik op GitHub op **Code → Download ZIP** en pak het bestand uit, of gebruik:
+### Step 1: Get the code
 
 ```bash
 git clone https://github.com/PasVanEDEV/bitcheck.git
 cd bitcheck
 ```
 
-### Stap 2: Maak de Google Sheet
+No git? On GitHub click **Code → Download ZIP** and unzip it.
 
-1. Ga naar [sheets.new](https://sheets.new) en geef de sheet een naam, bijvoorbeeld *BitCheck*.
-2. Kies in het menu **Extensies → Apps Script**. Er opent een editor.
-3. Vervang de inhoud van `Code.gs` door de inhoud van **`apps-script/Code.gs`**.
-4. Klik voor elk ander bestand in `apps-script/` op **+** naast *Bestanden* → **Script**, geef het dezelfde naam
-   (zonder `.gs`) en plak de inhoud erin: `aanbieders`, `aanbieder-bitvavo`, `aanbieder-handmatig`,
-   `nachtladder` en `installatie`. (De map `sjabloon` is alleen voor ontwikkelaars.)
-5. Klik op 💾 **Opslaan**.
+### Step 2: Create the Google Sheet and add the script
 
-✅ *Resultaat:* zes bestanden in de editor, zonder rode foutmeldingen.
+1. Go to [sheets.new](https://sheets.new) and name the sheet, for example *BitCheck*.
+2. In the menu choose **Extensions → Apps Script**. An editor opens.
+3. Replace the contents of `Code.gs` with the contents of **`apps-script/Code.gs`**.
+4. For each other file in `apps-script/`, click **+** next to *Files* → **Script**, give it the same name
+   (without `.gs`) and paste the contents: `aanbieders`, `aanbieder-bitvavo`, `aanbieder-handmatig`,
+   `nachtladder` and `installatie`. (The `sjabloon` folder is only for developers.)
+5. Open **⚙️ Project Settings**, tick **Show "appsscript.json" manifest file**, open `appsscript.json` in the
+   editor and replace it with **`apps-script/appsscript.json`**.
+6. Click 💾 **Save**.
 
-> Handiger voor ontwikkelaars: [clasp](https://github.com/google/clasp). Kopieer `apps-script/.clasp.json.example`
-> naar `apps-script/.clasp.json`, vul uw script-ID in en doe `cd apps-script && npx @google/clasp@2.4.2 push`.
+✅ Seven files in the editor, no red error messages.
 
-### Stap 3: Zet de tabbladen klaar
+> **Developers:** you can use [clasp](https://github.com/google/clasp) instead. Copy `apps-script/.clasp.json.example`
+> to `apps-script/.clasp.json`, fill in your script ID (Project Settings → IDs) and run
+> `cd apps-script && npx @google/clasp@2.4.2 login && npx @google/clasp@2.4.2 push`.
 
-1. Ga terug naar de sheet en **herlaad de pagina**. Bovenaan verschijnt het menu **Bitvavo**.
-2. Kies **BitCheck → Sheet klaarmaken (eerste keer)**. Google vraagt de eerste keer om toestemming: kies uw account,
-   klik op *Geavanceerd → Ga naar (projectnaam)* en sta het toe. Dit is uw eigen script.
-3. Vul in tabblad **Overzicht** in:
-   - cel **B2**: de datum waarop u begon (bijvoorbeeld `1-1-2026`)
-   - cel **B3**: hoeveel euro u in totaal in Bitcoin hebt gestoken (uw **inleg**, bijvoorbeeld `10000`)
+### Step 3: Prepare the sheet tabs
 
-✅ *Resultaat:* tabbladen *Overzicht, Historie, Openstaande Orders, Afgehandelde Orders, Transacties,
-Jaaroverzicht / Box 3* en *Release notes*.
+1. Go back to the sheet and **reload the page**. A menu **BitCheck** appears.
+2. Choose **BitCheck → Sheet klaarmaken (eerste keer)** ("prepare sheet, first time").
+   Google asks for permission the first time. Choose your account, click **Advanced → Go to (project name)**
+   and allow it. Google shows this warning for every personal script; this is your own code.
+3. In the tab **Overzicht** ("overview") fill in:
+   - cell **B2**: the date you started, e.g. `1-1-2026`
+   - cell **B3**: the total amount in euros you invested in Bitcoin (your **investment**), e.g. `10000`
 
-### Stap 4: Kies uw beurs
+✅ Tabs *Overzicht, Historie, Openstaande Orders, Afgehandelde Orders, Transacties, Jaaroverzicht / Box 3* and
+*Release notes*. A Script Property `DASHBOARD_TOKEN` has been created.
 
-**Bitvavo:** log in bij Bitvavo → **Instellingen → API** → **Nieuwe API-sleutel**. Zet **alleen "Bekijken"** aan
-(**niet** "Handelen", **nooit** "Opnemen") en bevestig via de e-mail. Bewaar de *API-sleutel* en het *geheim* even.
+### Step 4: Choose your exchange and create a read-only API key
 
-**Andere beurs of wallet:** gebruik de stand **Handmatig** (geen sleutel nodig), of sluit uw eigen beurs aan
-met [deze handleiding](docs/aanbieder-toevoegen.md).
+**Bitvavo:** log in → **Settings → API** → **New API key**. Enable **only "View"** (**not** "Trade", **never**
+"Withdraw") and confirm via e-mail. Keep the *API key* and *secret* at hand for the next step.
 
-### Stap 5: Vul de instellingen in
+**Other exchange or wallet:** use **Manual** mode (no key needed), or connect your own exchange with the
+[developer guide](docs/adding-an-exchange.md).
 
-1. In de Apps Script-editor: **⚙️ Projectinstellingen** → helemaal onderaan **Scripteigenschappen** →
-   **Scripteigenschap toevoegen**.
-2. Voeg toe wat bij uw beurs hoort:
+### Step 5: Enter your settings
 
-| Bij Bitvavo | Waarde |
+1. In the Apps Script editor: **⚙️ Project Settings** → scroll down to **Script Properties** → **Add script property**.
+2. Add what belongs to your exchange:
+
+| With Bitvavo | Value |
 |---|---|
-| `BITVAVO_API_KEY` | de API-sleutel uit stap 4 |
-| `BITVAVO_API_SECRET` | het geheim uit stap 4 |
+| `BITVAVO_API_KEY` | the API key from step 4 |
+| `BITVAVO_API_SECRET` | the secret from step 4 |
 
-| Bij Handmatig | Waarde |
+| With Manual mode | Value |
 |---|---|
 | `AANBIEDER` | `handmatig` |
-| `HANDMATIG_BTC` | hoeveel BTC u op de beurs hebt, bijv. `0.25` (zelf bijwerken na een aan- of verkoop) |
-| `HANDMATIG_NAAM` | naam van uw beurs voor de teksten, bijv. `Kraken` (optioneel) |
-| `HANDMATIG_WEBSITE` | adres voor de knop op de website, bijv. `https://www.kraken.com` (optioneel) |
+| `HANDMATIG_BTC` | your BTC amount on the exchange, e.g. `0.25` (update it yourself after buying or selling) |
+| `HANDMATIG_NAAM` | name of your exchange for texts, e.g. `Kraken` (optional) |
+| `HANDMATIG_WEBSITE` | link for the button on the website, e.g. `https://www.kraken.com` (optional) |
 
-3. `DASHBOARD_TOKEN` staat er al (gemaakt in stap 3). Dat is de **hoofdsleutel** van uw dashboard: deel hem met niemand.
-4. Kies in de sheet **BitCheck → Aanbieder testen**. U ziet wat er bij uw beurs is opgehaald, of wat er nog ontbreekt.
-   Dit verandert niets.
+3. `DASHBOARD_TOKEN` already exists (step 3). It is the **master key** of your dashboard: never share it.
+4. In the sheet choose **BitCheck → Aanbieder testen** ("test provider"). It shows what was fetched from your
+   exchange, or what is missing. It changes nothing.
 
-Meer instellingen (zoals een hardware wallet) vindt u in [hoofdstuk 6](#6-alle-instellingen).
+✅ A message ending in "✅ Alles in orde." ("all good").
 
-### Stap 6: Laat het elke minuut bijwerken
+More settings (hardware wallet and so on): [chapter 7](#7-all-settings-script-properties).
 
-1. Kies in de sheet **BitCheck → Nu verversen**. Na een paar seconden staan in *Overzicht* de koers en uw saldo.
-2. In de editor: **⏰ Triggers → Trigger toevoegen**:
-   functie `syncBitvavo`, *Tijdgestuurd*, *Minutentimer*, *Elke minuut* → **Opslaan**.
+### Step 6: Refresh every minute
 
-✅ *Resultaat:* "Laatst bijgewerkt" (cel B18) verandert elke minuut.
+1. In the sheet choose **BitCheck → Nu verversen** ("refresh now"). After a few seconds the tab *Overzicht*
+   shows the price and your balance.
+2. In the editor: **⏰ Triggers → Add Trigger**: function `syncBitvavo`, event source *Time-driven*,
+   *Minutes timer*, *Every minute* → **Save**. (The function name is historical; it works for every exchange.)
 
-### Stap 7: Maak de web-app (de verbinding voor de website)
+✅ Cell **B18** ("last updated") changes every minute.
 
-1. In de editor: **Implementeren → Nieuwe implementatie** → tandwiel → **Web-app**.
-2. *Uitvoeren als:* **Ik**. *Wie heeft toegang:* **Iedereen**. Klik **Implementeren**.
-3. Kopieer de **web-app-URL** (eindigt op `/exec`).
+### Step 7: Deploy the web app (the connection for the website)
 
-> Dat "Iedereen" klinkt eng, maar zonder de geheime toegangscode krijgt niemand gegevens te zien.
+1. In the editor: **Deploy → New deployment** → gear icon → **Web app**.
+2. *Execute as:* **Me**. *Who has access:* **Anyone**. Click **Deploy**.
+3. Copy the **web app URL** (it ends in `/exec`).
 
-### Stap 8: Zet de website online (Cloudflare Pages)
+> "Anyone" sounds scary, but without the secret access token nobody gets any data.
 
-Open een terminal in de map `bitcheck` en voer uit:
+### Step 8: Put the website online (Cloudflare Pages)
+
+In a terminal, in the `bitcheck` folder:
 
 ```bash
-npm install --ignore-scripts                 # hulpmiddelen installeren (eenmalig)
-npx wrangler login                           # inloggen bij Cloudflare (eenmalig)
-npx wrangler kv namespace create KOPPEL      # opslag voor de koppelcode
+npm install --ignore-scripts                 # build tools (once)
+npx wrangler login                           # log in to Cloudflare (once)
+npx wrangler kv namespace create KOPPEL      # storage for the device link code (once)
 ```
 
-Het laatste commando toont een `id`. Zet dat in **`wrangler.toml`** op de plek van `<uw-KV-namespace-id>`.
-Zet daarna de website online (kies zelf een projectnaam, bijvoorbeeld `mijn-bitcheck`):
+The last command prints an `id`. Put it in **`wrangler.toml`** in place of `<uw-KV-namespace-id>`.
+Then publish the website (choose a project name, e.g. `my-bitcheck`):
 
 ```bash
 npm run css && rm -rf dist && mkdir dist \
   && cp index.html app.js tw-config.js tw.css sw.js manifest.json _headers icon.svg icon-*.png dist/ \
-  && npx wrangler pages deploy --project-name=mijn-bitcheck --branch=main
+  && npx wrangler pages deploy --project-name=my-bitcheck --branch=main
 ```
 
-✅ *Resultaat:* een adres zoals `https://mijn-bitcheck.pages.dev`. Zet dat adres ook als Scripteigenschap
-**`DASHBOARD_URL`** (stap 5), dan werkt de koppel-link uit het menu.
+✅ An address like `https://my-bitcheck.pages.dev`. Also add it as Script Property **`DASHBOARD_URL`** (step 5).
 
-### Stap 9: Open BitCheck
+### Step 9: Open BitCheck
 
-1. Open uw website-adres. Het instellingenvenster opent vanzelf.
-2. Vul in: **Apps Script Web-app URL** (stap 7) en **Toegangscode** (`DASHBOARD_TOKEN` uit stap 5).
-3. Klik **Test verbinding** en daarna **Opslaan**.
+1. Open your website address. The settings window opens automatically.
+2. Fill in the **Apps Script Web-app URL** (step 7) and the **Toegangscode** ("access code" = `DASHBOARD_TOKEN`).
+3. Click **Test verbinding** ("test connection"), then **Opslaan** ("save").
 
-🎉 Klaar! Dit apparaat is nu uw **hoofdapparaat**: alleen hier kunt u instellingen veranderen en apparaten koppelen.
+🎉 Done. This device is now your **main device**: only here can you change settings and link other devices.
 
-**Tip voor iPhone/iPad:** tik in Safari op de deelknop → **Zet op beginscherm**. Koppel daarna vanuit dat
-icoon, want Safari en het beginscherm-icoon onthouden hun gegevens apart.
+**iPhone/iPad tip:** in Safari tap Share → **Add to Home Screen**, and link from that icon. Safari and the
+home-screen icon store their data separately.
 
-## 5. Telefoon en tablet koppelen
+## 6. Linking phones and tablets
 
-U hoeft de lange toegangscode nooit over te typen:
+You never have to type the long access token on another device:
 
-1. Open BitCheck op het nieuwe apparaat. Het koppelvenster opent vanzelf.
-2. Tik op uw **hoofdapparaat** op ⚙️ → **Nieuw apparaat koppelen (code)**. U ziet 6 cijfers (5 minuten geldig).
-3. Typ die 6 cijfers op het nieuwe apparaat en tik **Koppelen**.
+1. Open BitCheck on the new device. The link window opens.
+2. On your **main device** tap ⚙️ → **Nieuw apparaat koppelen (code)** ("link new device"). You see 6 digits, valid for 5 minutes.
+3. Type them on the new device and tap **Koppelen** ("link").
 
-Elk apparaat krijgt een **eigen sleutel** en kan alleen meekijken. Op het hoofdapparaat ziet u bij ⚙️ alle
-apparaten en kunt u er een **afsluiten** (twee keer tikken). U krijgt een mail bij elke nieuwe koppeling.
-Koppelt een apparaat opnieuw, dan wordt zijn oude koppeling vanzelf afgesloten.
+Every device gets its **own key** and can only view. On the main device ⚙️ lists all devices; you can
+disconnect one (tap twice to confirm). You receive an e-mail for every new link.
 
-**Telefoon kwijt?** Sluit hem af op het hoofdapparaat, of kies in de sheet **BitCheck → Nieuwe toegangscode maken…**
-(dan worden álle apparaten ontkoppeld en koppelt u ze opnieuw).
+**Lost a phone?** Disconnect it on the main device, or choose **BitCheck → Nieuwe toegangscode maken…**
+("new access code") in the sheet: all devices are disconnected and you link them again.
 
-## 6. Alle instellingen
+## 7. All settings (Script Properties)
 
-Alles wat persoonlijk of geheim is, staat **alleen** in de Scripteigenschappen, nooit in de code.
+Everything personal or secret lives **only** in Script Properties, never in the code.
 
-| Eigenschap | Nodig? | Wat het doet |
+| Property | Needed? | What it does |
 |---|---|---|
-| `AANBIEDER` | nee | `bitvavo` (standaard), `handmatig` of uw eigen ([welke beurs?](#welke-beurs)) |
-| `BITVAVO_API_KEY`, `BITVAVO_API_SECRET` | bij Bitvavo | Bitvavo-sleutel met alleen *Bekijken* |
-| `HANDMATIG_BTC`, `HANDMATIG_EUR` | bij Handmatig | BTC en euro's op uw beurs (zelf bijwerken) |
-| `HANDMATIG_NAAM`, `HANDMATIG_WEBSITE` | nee | Naam en adres van uw beurs voor teksten en de knop |
-| `DASHBOARD_TOKEN` | **ja** | Hoofdsleutel van het dashboard (maakt "Sheet klaarmaken" aan) |
-| `DASHBOARD_URL` | aanbevolen | Adres van uw website, bijv. `https://mijn-bitcheck.pages.dev` |
-| `TREZOR_BTC` | nee | Aantal BTC op een hardware wallet (bijv. Trezor); vast getal, standaard `0` |
-| `START_OPGENOMEN_EUR` | nee | Euro's die u al naar de bank haalde vóór u BitCheck gebruikte |
-| `OPNAMES_TELLEN_VANAF` | nee | Opnames vanaf dit moment tellen mee, bijv. `2026-01-01T00:00:00Z` |
-| `TRANSACTIES_VANAF` | nee | Oudere transacties niet tonen, bijv. `2026-01-01T00:00:00Z` |
+| `DASHBOARD_TOKEN` | **yes** | Master key of the dashboard (created by step 3) |
+| `AANBIEDER` | no | `bitvavo` (default), `handmatig` or your own adapter ([Which exchange?](#3-which-exchange)) |
+| `BITVAVO_API_KEY`, `BITVAVO_API_SECRET` | with Bitvavo | Bitvavo key with **View** rights only |
+| `HANDMATIG_BTC`, `HANDMATIG_EUR` | with Manual | BTC and euros on your exchange (update yourself) |
+| `HANDMATIG_NAAM`, `HANDMATIG_WEBSITE` | no | Name and link of your exchange for texts and the button |
+| `DASHBOARD_URL` | recommended | Your website address, e.g. `https://my-bitcheck.pages.dev` |
+| `TREZOR_BTC` | no | BTC on a hardware wallet (fixed number, default `0`; not read from the blockchain) |
+| `START_OPGENOMEN_EUR` | no | Euros already withdrawn to your bank before you started using BitCheck |
+| `OPNAMES_TELLEN_VANAF` | no | Count bank withdrawals from this moment, e.g. `2026-01-01T00:00:00Z` |
+| `TRANSACTIES_VANAF` | no | Hide older transactions, e.g. `2026-01-01T00:00:00Z` |
 
-Instellingen voor de Nachtladder staan in hoofdstuk 7. Het zakgeld-bedrag en het koersalarm stelt u gewoon
-in op de website (hoofdapparaat) en in het menu.
+Night Ladder settings are in chapter 8. The pocket-money amount and the price alarm are set on the website
+(main device) and in the sheet menu.
 
-> **Hardware wallet:** het getal `TREZOR_BTC` wordt **niet** vanzelf bijgewerkt. Verplaatst u Bitcoin tussen
-> uw wallet en Bitvavo, pas het dan aan. Elk jaar op 2 januari krijgt u een herinnering.
+> **Hardware wallet:** `TREZOR_BTC` is **not** updated automatically. Change it when you move Bitcoin between
+> your wallet and the exchange. You get a reminder every year on 2 January.
 
-## 7. Nachtladder (optioneel, eigen risico)
+## 8. Night Ladder (optional, at your own risk)
 
-> De Nachtladder werkt **alleen met Bitvavo**. Bij een andere `AANBIEDER` doet hij niets.
+> ⚠️ The Night Ladder **places real sell orders** on your exchange. It works **only with Bitvavo**.
+> It is off by default. Read the [Disclaimer](DISCLAIMER.md). The author accepts no liability for any order it places.
 
-**Wat het doet:** elke avond rond **21:00** zet de Nachtladder vier verkooporders klaar boven de huidige prijs
-(standaard € 200, € 300, € 500 en € 300). De prijzen zijn zo gekozen dat er na elke verkoop nog precies uw
-**inleg** (Overzicht!B3) aan Bitcoin overblijft: alleen winst wordt verkocht. Stijgt de prijs 's nachts tot zo'n
-prijs, dan verkoopt Bitvavo dat stukje. Rond **07:30** haalt hij de orders weg die niet zijn uitgevoerd.
+**What it does:** every evening around **21:00** it places four limit sell orders above the current price
+(by default € 200, € 300, € 500 and € 300). The prices are chosen so that after every sale exactly your
+**investment** (Overzicht!B3) remains in Bitcoin: only profit is sold. Around **07:30** it cancels whatever was not filled.
 
-**Ingebouwde veiligheden**
+**Built-in safeguards**
 
-- `DRY_RUN` staat standaard **aan**: dan wordt er alleen in het logboek geschreven wat er zou gebeuren.
-- Staat er al een eigen verkooporder open, dan doet hij die nacht niets. Uw eigen orders laat hij altijd staan.
-- Orders zijn `postOnly`: ze verkopen nooit direct tegen de huidige prijs.
-- Komt er BTC binnen op Bitvavo (bijv. van uw hardware wallet), dan pauzeert hij tot u bevestigt dat
-  `TREZOR_BTC` klopt (menu **Nachtladder: BTC-storting verwerkt**).
-- Is de inleg in B3 leeg of onzin, dan plaatst hij niets en krijgt u een mail.
+- `DRY_RUN` is **on** by default: it only writes to the log what it would do.
+- If one of your own sell orders is already open, it does nothing that night. It never touches your own orders.
+- Orders are `postOnly`: they never sell immediately at the current price.
+- If BTC arrives on Bitvavo (e.g. from your hardware wallet) it pauses until you confirm `TREZOR_BTC` is correct
+  (menu **Nachtladder: BTC-storting verwerkt**).
+- If the investment in B3 is empty or invalid, it places nothing and e-mails you.
 
-**Aanzetten (in deze volgorde)**
+**Turning it on (in this order)**
 
-1. Maak bij Bitvavo een **tweede** API-sleutel met **Bekijken + Handelen** (**nooit Opnemen**).
-2. Scripteigenschappen: `BITVAVO_TRADE_API_KEY`, `BITVAVO_TRADE_API_SECRET`, `BITVAVO_OPERATOR_ID`
-   (een eigen vast getal, bijv. `1001`), `DRY_RUN` = `true` en eventueel `NACHTLADDER_INLEG_MIN_EUR`
-   (vangnet: de ladder rekent nooit met een lagere inleg).
-3. Kies **BitCheck → Nachtladder plaatsen** en bekijk in de editor bij **Uitvoeringen** welke orders hij zou plaatsen.
-4. Klopt alles? Kies **BitCheck → Nacht-triggers activeren** en zet pas daarna `DRY_RUN` op `false`.
+1. At Bitvavo create a **second** API key with **View + Trade** (**never Withdraw**).
+2. Script Properties: `BITVAVO_TRADE_API_KEY`, `BITVAVO_TRADE_API_SECRET`, `BITVAVO_OPERATOR_ID` (a fixed number of
+   your choice, e.g. `1001`), `DRY_RUN` = `true`, and optionally `NACHTLADDER_INLEG_MIN_EUR` (a floor: the ladder never
+   calculates with a lower investment).
+3. Choose **BitCheck → Nachtladder plaatsen** and check under **Executions** in the editor which orders it would place.
+4. Happy? Choose **BitCheck → Nacht-triggers activeren** and only then set `DRY_RUN` to `false`.
 
-**Stoppen:** zet `DRY_RUN` weer op `true`. De orders van die avond worden 's ochtends nog geannuleerd; daarna
-plaatst hij niets meer.
+**Stopping:** set `DRY_RUN` back to `true`. That evening's orders are still cancelled in the morning; after that it places nothing.
 
-## 8. Problemen oplossen
+## 9. Updating
 
-| Wat ziet u? | Wat kunt u doen? |
+1. `git pull` (or download the new ZIP).
+2. Copy the changed files from `apps-script/` into the editor (or `clasp push`).
+3. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**. The URL stays the same.
+4. Publish the website again (step 8, the second command).
+
+**Optional, automatic:** the GitHub workflows in `.github/workflows/` push `apps-script/` to your script on every
+push to `main`. They do nothing until you set, in your own fork: secret `CLASPRC_JSON` (contents of
+`~/.clasprc.json` after `clasp login`), secret `APPS_SCRIPT_DEPLOYMENT_ID` and repository variable `APPS_SCRIPT_ID`.
+
+## 10. Troubleshooting
+
+| You see | What to do |
 |---|---|
-| **"Geen toegang"** op de website | De toegangscode klopt niet of het apparaat is afgesloten. ⚙️ → *Gegevens wissen* en opnieuw koppelen. |
-| **"De API gaf een HTML-pagina terug"** | De web-app staat niet op *Toegang: Iedereen* (stap 7). |
-| Website toont oude cijfers | Kijk in de sheet naar cel B18 (*Laatst bijgewerkt*). Staat die stil, controleer de trigger (stap 6). |
-| iPhone vraagt opnieuw om een koppelcode | Safari en het beginscherm-icoon bewaren gegevens apart; koppel altijd via hetzelfde icoon. |
-| Na een wijziging in de code verandert de website niet | Bij Apps Script: **Implementeren → Implementaties beheren → bewerken → Nieuwe versie**. |
-| "Stel eerst BITVAVO_API_KEY … in" | De Scripteigenschappen uit stap 5 ontbreken of hebben een typefout. |
-| "Aanbieder … bestaat niet" | `AANBIEDER` heeft een typefout, of het bestand `aanbieder-<naam>.gs` ontbreekt in de editor. |
-| Cijfers kloppen niet bij Handmatig | Werk `HANDMATIG_BTC` bij na elke aan- of verkoop. |
-| Mail "Nachtladder gepauzeerd" | Er kwam BTC binnen op Bitvavo. Pas `TREZOR_BTC` aan en kies *Nachtladder: BTC-storting verwerkt*. |
+| **"Geen toegang"** ("no access") on the website | Wrong access token or the device was disconnected. ⚙️ → *Gegevens wissen* ("clear data") and link again. |
+| **"De API gaf een HTML-pagina terug"** | The web app is not set to *Who has access: Anyone* (step 7). |
+| Website shows old numbers | Check cell B18 in the sheet. If it does not change, check the trigger (step 6). |
+| iPhone asks for a link code again | Safari and the home-screen icon store data separately; always use the same one. |
+| A code change does not show on the website | Create a new deployment version (chapter 9, step 3). |
+| "Stel eerst BITVAVO_API_KEY … in" | The Script Properties from step 5 are missing or misspelled. |
+| "Aanbieder … bestaat niet" | `AANBIEDER` is misspelled, or the file `aanbieder-<name>.gs` is missing in the editor. |
+| Numbers are wrong in Manual mode | Update `HANDMATIG_BTC` after every buy or sell. |
+| E-mail "Nachtladder gepauzeerd" | BTC arrived on Bitvavo. Update `TREZOR_BTC`, then choose *Nachtladder: BTC-storting verwerkt*. |
 
-## 9. Veiligheid
+## 11. Security and privacy
 
-- **Geen geheimen in de code.** Sleutels staan alleen in uw eigen Scripteigenschappen en in uw eigen browser.
-- De Bitvavo-sleutel van het dashboard kan **alleen kijken**. Alleen de (optionele) Nachtladder-sleutel mag handelen,
-  en geen enkele sleutel mag ooit geld of Bitcoin opnemen.
-- De koppelcode is 5 minuten geldig en werkt één keer. Elk apparaat heeft een eigen sleutel die u kunt afsluiten.
-- Strikte beveiligingsregels voor de website (Content-Security-Policy in `_headers`).
-- **Deel nooit uw herstelzin** (de woorden van uw hardware wallet), met niemand, ook niet "voor hulp".
-- Een lek gevonden? Zie [SECURITY.md](SECURITY.md).
+- **No secrets in code or git.** Keys live only in your own Script Properties and in your own browser.
+- Use exchange keys with **read-only** rights. Only the optional Night Ladder key may trade, and **no key ever needs withdrawal rights**.
+- The link code is valid for 5 minutes and works once. Every device has its own key that you can revoke.
+- A strict Content-Security-Policy (`_headers`); the only third-party script is Chart.js with Subresource Integrity.
+- **No telemetry, no analytics.** Your data goes from your exchange to your Google account to your browser, and nowhere else.
+  The website loads fonts from Google Fonts and Chart.js from jsDelivr; the live price comes from Bitvavo's public API.
+- **Never share your recovery phrase** (seed words) with anyone, not even "for support".
+- Found a vulnerability? See [SECURITY.md](SECURITY.md).
 
-## 10. Meedoen en licentie
+## 12. Limitations
 
-Verbeteringen en ideeën zijn welkom: open een *issue* of *pull request*. Lees eerst [CONTRIBUTING.md](CONTRIBUTING.md).
-Een nieuwe beurs aansluiten? Zie **[Een eigen beurs aansluiten](docs/aanbieder-toevoegen.md)**; werkende aanbieders
-(met een test) zijn van harte welkom.
+- Euro (BTC-EUR) only. Prices and charts come from Bitvavo's public market data.
+- The interface, e-mails and sheet menu are in Dutch. Times use the `Europe/Amsterdam` time zone.
+- The "Box 3" tab is a Dutch tax overview. It is informational only, **not tax advice**.
+- Google Apps Script quotas apply (about 20,000 URL requests per day on a free account; BitCheck stays well below).
+- Only Bitvavo is fully tested with a real account. Other exchanges depend on community adapters.
 
-**Optioneel voor ontwikkelaars:** de workflows in `.github/workflows/` zetten `apps-script/` automatisch in uw
-Apps Script. Ze doen niets tot u in uw eigen kopie instelt: secret `CLASPRC_JSON` (inhoud van `~/.clasprc.json`
-na `npx @google/clasp@2.4.2 login`), secret `APPS_SCRIPT_DEPLOYMENT_ID` en variabele `APPS_SCRIPT_ID`.
+## 13. Contributing
 
-BitCheck is open source onder de [MIT-licentie](LICENSE): u mag het gebruiken, kopiëren, aanpassen en delen.
+Contributions are welcome: bug reports, translations, new exchange adapters and improvements.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first.
+Adding an exchange? See **[Adding an exchange](docs/adding-an-exchange.md)**.
+
+## 14. License, disclaimer and trademarks
+
+- **License:** [MIT](LICENSE). You may use, copy, modify, merge, publish, distribute, sublicense and sell copies,
+  as long as the copyright and license notice are kept.
+- **No warranty, no liability:** the software is provided "as is". You use it entirely at your own risk.
+  See the [Disclaimer](DISCLAIMER.md).
+- **Third-party software:** see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **Trademarks:** Bitcoin, Bitvavo, Kraken, Trezor, Google, Cloudflare and Home Assistant are names or trademarks of
+  their respective owners. BitCheck is an independent project and is **not affiliated with, endorsed by or sponsored by**
+  any of them.

@@ -1,39 +1,52 @@
-# Meedoen aan BitCheck
+# Contributing to BitCheck
 
-Fijn dat u wilt helpen! Een paar afspraken houden het dashboard veilig en duidelijk.
+Thank you for helping! A few agreements keep BitCheck safe and clear.
+By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Uitgangspunten
+## Principles
 
-- **Duidelijkheid voor iedereen**: grote tekst, gewone woorden ("in de plus", "zakgeld"), geen jargon, u-vorm.
-- **Geen geheimen of persoonlijke gegevens** in code, tests of commits. Persoonlijke waarden lezen via
-  Scripteigenschappen (`instelling_()` in `Code.gs`). Gebruik in tests verzonnen bedragen.
-- **Geen koop- of verkoopadvies** in teksten of mails. Alleen melden wat er is.
-- Nieuwe code die zelf handelt: standaard uit (`DRY_RUN`), met tests die bewijzen dat een proefrun niets verstuurt.
+- **Clarity for everyone.** The dashboard is built for non-technical users: large text, plain words, no jargon.
+  The interface is in Dutch and uses the polite "u" form; keep new texts in that style (or add translations).
+- **No secrets or personal data** in code, tests, issues or commits. Read personal values from Script Properties
+  (`instelling_()` in `Code.gs`). Use invented amounts in tests.
+- **No buy/sell advice** in texts or e-mails. Only report facts.
+- **Anything that trades** must be off by default (`DRY_RUN`) and come with tests proving that a dry run sends nothing.
 
-## Techniek
+## Ways to contribute
 
-- Website: vanilla JS in `app.js` (IIFE), geen framework. Kleuren alleen via Tailwind-klassen of `kl()` (donkere modus).
-  Klassen voluit schrijven; na een klassewijziging `npm run css` en `tw.css` mee committen (CI controleert dit).
-- CSP staat in `_headers`: een nieuwe externe bron moet daar bij. Geen inline `<script>`.
-- Gegevens uit het script altijd via `esc()` in `innerHTML`.
-- Apps Script-aanroepen blijven "simple requests" (geen eigen headers, anders CORS-preflight).
-- Tabbladen die de website leest: eerst schrijven, daarna oude rijen wissen (`schrijfRijen_`), nooit eerst leegmaken.
+- **Bug reports and ideas:** open an issue with the matching template.
+- **A new exchange:** see [docs/adding-an-exchange.md](docs/adding-an-exchange.md). One file
+  `apps-script/aanbieder-<name>.gs` following the contract in `apps-script/aanbieders.gs`, plus a test with mocked
+  responses. Code outside the adapter never talks to an exchange directly. Read-only keys only.
+- **Translations:** the UI texts are in `index.html`, `app.js` and the e-mail texts in `apps-script/`.
+  Please open an issue first to agree on the approach.
 
-## Een beurs toevoegen
+## Technical rules
 
-Zie [docs/aanbieder-toevoegen.md](docs/aanbieder-toevoegen.md). Kort: één bestand `apps-script/aanbieder-<naam>.gs`
-volgens het contract in `apps-script/aanbieders.gs`, met een test met verzonnen antwoorden. Code buiten de
-aanbieder praat nooit rechtstreeks met een beurs. Sleutels met alleen leesrechten.
+- Website: vanilla JS in `app.js` (one IIFE), no framework. Colours only through Tailwind classes or `kl()` (dark mode).
+  Write class names in full; after changing classes run `npm run css` and commit `tw.css` (CI checks this).
+- The CSP lives in `_headers`: any new external source must be added there. No inline `<script>`.
+- Always pass data from the script through `esc()` before putting it in `innerHTML`.
+- Apps Script requests stay "simple requests" (no custom headers), otherwise CORS preflight breaks them.
+- Sheet tabs the website reads: write first, then clear old rows below (`schrijfRijen_`); never clear first.
 
-## Testen
+## Tests
 
 ```bash
+npm install --ignore-scripts
 node --test tests/*.test.mjs
 ```
 
-De tests draaien ook in GitHub Actions (`test.yml`). Rekenregels die zowel in `app.js` als in `Code.gs` staan
-(zakgeld-seintje) moeten gelijk blijven: `tests/uithaal.test.mjs` controleert dat.
+Tests also run in GitHub Actions (`test.yml`). Rules that exist in both `app.js` and `Code.gs` (the pocket-money alert)
+must stay identical; `tests/uithaal.test.mjs` checks this.
 
 ## Pull requests
 
-Houd een pull request klein en beschrijf in gewone woorden wat er voor de gebruiker verandert.
+- Keep a pull request small and focused; describe in plain words what changes for the user.
+- Make sure all tests pass and add tests for new behaviour.
+- Never include real keys, URLs, IDs or amounts.
+
+## License of contributions
+
+By submitting a contribution you agree that it is licensed under the project's [MIT License](LICENSE)
+("inbound = outbound"), and you confirm you have the right to submit it.

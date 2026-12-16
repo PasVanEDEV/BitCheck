@@ -1,0 +1,26 @@
+name: New exchange adapter
+description: Propose or announce support for another exchange.
+labels: [exchange]
+body:
+  - type: markdown
+    attributes:
+      value: Read [Adding an exchange](https://github.com/PasVanEDEV/bitcheck/blob/main/docs/adding-an-exchange.md) first.
+  - type: input
+    id: beurs
+    attributes:
+      label: Exchange
+      placeholder: e.g. Kraken
+    validations:
+      required: true
+  - type: input
+    id: api
+    attributes:
+      label: Link to its API documentation
+  - type: checkboxes
+    id: check
+    attributes:
+      label: Checklist
+      options:
+        - label: The adapter only needs a read-only API key
+        - label: I can test it with a real account
+        - label: I will not share any keys or personal data in this issue

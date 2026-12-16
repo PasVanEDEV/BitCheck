@@ -1,0 +1,11 @@
+# Keeps the pinned GitHub Actions and the Tailwind build tool up to date (opens pull requests, never merges).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly

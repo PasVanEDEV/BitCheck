@@ -1,38 +1,38 @@
 /**
  * ===========================================================================
- * Tussenlaag voor de handelsbeurs ("aanbieder")
+ * Exchange layer ("aanbieder" = provider)
  * ===========================================================================
- * BitCheck praat nooit rechtstreeks met een beurs. Het vraagt alles via een aanbieder-object.
- * Welke aanbieder: Scripteigenschap AANBIEDER (standaard "bitvavo").
+ * BitCheck never talks to an exchange directly; it asks everything through a provider object.
+ * Which provider: Script Property AANBIEDER (default "bitvavo").
  *
- * Een eigen aanbieder toevoegen (zie docs/aanbieder-toevoegen.md):
- *   1. Kopieer apps-script/sjabloon/aanbieder-sjabloon.gs naar apps-script/aanbieder-<naam>.gs.
- *   2. Hernoem de functie naar aanbieder_<naam>_ (kleine letters/cijfers) en vul de methodes in.
- *   3. Zet AANBIEDER = <naam> en kies menu BitCheck → "Aanbieder testen".
+ * Adding your own exchange (see docs/adding-an-exchange.md):
+ *   1. Copy apps-script/sjabloon/aanbieder-sjabloon.gs to apps-script/aanbieder-<name>.gs.
+ *   2. Rename the function to aanbieder_<name>_ (lowercase letters/digits) and implement the methods.
+ *   3. Set AANBIEDER = <name> and choose menu BitCheck → "Aanbieder testen" (test provider).
  *
- * Het contract (wat elke aanbieder teruggeeft). Alleen naam en saldo() zijn verplicht.
+ * The contract (what every provider returns). Only naam and saldo() are required.
  *
- *   naam                    tekst, bijv. "Kraken" (komt in mails en op de website)
- *   website                 adres voor de knop "Naar <naam>" op de website ('' = geen knop)
- *   saldo()                 { btc: getal, eur: getal of null }
- *                           btc = alle BTC op de beurs (beschikbaar + in open orders). Gooi een fout als dat niet lukt.
- *                           eur = euro-saldo op de beurs, null als het niet lukt.
- *   afgerondeVerkopen(vanafMs)
- *                           [{ id, tijd: Date, btc, brutoEur, kostenEur, prijs? }] uitgevoerde verkooporders
+ *   naam                    text, e.g. "Kraken" (shown in e-mails and on the website)
+ *   website                 link for the "Naar <naam>" button on the website ('' = no button, https only)
+ *   saldo()                 { btc: number, eur: number or null }
+ *                           btc = all BTC on the exchange (available + in open orders). Throw if this fails.
+ *                           eur = euro balance on the exchange, null if unknown.
+ *   afgerondeVerkopen(sinceMs)
+ *                           [{ id, tijd: Date, btc, brutoEur, kostenEur, prijs? }] filled sell orders
  *   openOrders()            [{ kant: 'koop' | 'verkoop', prijs, btc, deels: true/false }] (BTC-EUR)
- *   transacties()           null (= tabblad Transacties niet aanraken, bijv. zelf bijhouden)
- *                           of { rijen: [Transactie], compleet: true/false }
- *                           compleet = alle verkopen staan erin (dan gaan de verkoopmails hierover).
- *   euroOpnames(vanafMs)    totaal in euro naar de bank opgenomen na vanafMs (zonder geannuleerde)
+ *   transacties()           null (= leave the Transacties tab alone, e.g. maintained by hand)
+ *                           or { rijen: [Transaction], compleet: true/false }
+ *                           compleet = all sells are included (sale e-mails then use this list).
+ *   euroOpnames(sinceMs)    total euros withdrawn to the bank after sinceMs (excluding cancelled)
  *
- *   Transactie = { tijd: Date, soort, btc?, koers?, eur?, kosten?, status?, ref? }
- *     soort:  'aankoop' | 'verkoop' | 'euro-storting' | 'euro-opname' | 'btc-ontvangen' | 'btc-verzonden'
- *     btc, eur, kosten: altijd positief (BitCheck zet zelf het teken). Bedragen in euro.
- *     status: 'afgerond' | 'bezig' | 'geannuleerd' | 'mislukt' (of een eigen korte tekst)
- *     ref:    uniek kenmerk (order- of transactie-ID); nodig om verkopen maar één keer te mailen.
+ *   Transaction = { tijd: Date, soort, btc?, koers?, eur?, kosten?, status?, ref? }
+ *     soort:  'aankoop' (buy) | 'verkoop' (sell) | 'euro-storting' | 'euro-opname' | 'btc-ontvangen' | 'btc-verzonden'
+ *     btc, eur, kosten: always positive (BitCheck adds the sign). Amounts in euros.
+ *     status: 'afgerond' | 'bezig' | 'geannuleerd' | 'mislukt' (done/pending/cancelled/failed) or a short text
+ *     ref:    unique ID (order or transaction ID); needed so each sale is e-mailed only once.
  *
- * De koers en de grafieken komen niet van de aanbieder maar van de openbare marktdata van Bitvavo
- * (geen account of sleutel nodig), op de website en in het script.
+ * The price and charts do not come from the provider but from Bitvavo's public market data
+ * (no account or key needed), both on the website and in the script.
  */
 
 /** Geeft de gekozen aanbieder, met standaardwaarden voor wat ontbreekt. */
@@ -41,7 +41,7 @@ function aanbieder_() {
   if (!/^[a-z0-9]+$/.test(naam)) throw new Error('Scripteigenschap AANBIEDER is ongeldig: alleen kleine letters en cijfers, bijv. bitvavo.');
   const maak = globalThis['aanbieder_' + naam + '_'];
   if (typeof maak !== 'function') {
-    throw new Error('Aanbieder "' + naam + '" bestaat niet. Maak een functie aanbieder_' + naam + '_() (zie docs/aanbieder-toevoegen.md).');
+    throw new Error('Aanbieder "' + naam + '" bestaat niet. Maak een functie aanbieder_' + naam + '_() (see docs/adding-an-exchange.md).');
   }
   return vulAanbiederAan_(maak(), naam);
 }

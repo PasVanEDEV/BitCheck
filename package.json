@@ -2,7 +2,7 @@
   "name": "bitcheck",
   "private": true,
   "license": "MIT",
-  "description": "BitCheck dashboard. Alleen voor het bouwen van tw.css (Tailwind), de site zelf heeft geen bouwstap nodig.",
+  "description": "BitCheck dashboard. Only used to build tw.css (Tailwind); the site itself needs no build step.",
   "scripts": {
     "css": "tailwindcss -c tailwind.config.js -i tw-bron.css -o tw.css --minify"
   },
