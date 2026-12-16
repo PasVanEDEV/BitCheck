@@ -7,6 +7,6 @@
     "css": "tailwindcss -c tailwind.config.js -i tw-bron.css -o tw.css --minify"
   },
   "devDependencies": {
-    "tailwindcss": "3.4.17"
+    "tailwindcss": "3.4.19"
   }
 }
